@@ -1,0 +1,1 @@
+& "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" "--user-data-dir=$env:LOCALAPPDATA\DmmBrowserCheck\UU-Chrome" --no-proxy-server --no-first-run --new-window "https://play.games.dmm.com/game/deepone/"

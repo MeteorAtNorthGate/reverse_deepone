@@ -1,0 +1,331 @@
+{
+  "started": "2026-12-18T08:29:00.281Z",
+  "samples": [
+    {
+      "elapsedSeconds": 26,
+      "platformEntries": 70
+    },
+    {
+      "elapsedSeconds": 40,
+      "platformEntries": 4
+    },
+    {
+      "elapsedSeconds": 55,
+      "platformEntries": 8
+    },
+    {
+      "elapsedSeconds": 69,
+      "platformEntries": 8
+    },
+    {
+      "elapsedSeconds": 83,
+      "platformEntries": 36
+    },
+    {
+      "elapsedSeconds": 98,
+      "platformEntries": 39
+    },
+    {
+      "elapsedSeconds": 112,
+      "platformEntries": 67
+    },
+    {
+      "elapsedSeconds": 127,
+      "platformEntries": 95
+    },
+    {
+      "elapsedSeconds": 141,
+      "platformEntries": 109
+    },
+    {
+      "elapsedSeconds": 156,
+      "platformEntries": 146
+    },
+    {
+      "elapsedSeconds": 170,
+      "platformEntries": 146
+    },
+    {
+      "elapsedSeconds": 185,
+      "platformEntries": 146
+    },
+    {
+      "elapsedSeconds": 199,
+      "platformEntries": 146
+    },
+    {
+      "elapsedSeconds": 213,
+      "platformEntries": 146
+    },
+    {
+      "elapsedSeconds": 228,
+      "platformEntries": 147
+    },
+    {
+      "elapsedSeconds": 242,
+      "platformEntries": 149
+    },
+    {
+      "elapsedSeconds": 257,
+      "platformEntries": 100
+    },
+    {
+      "elapsedSeconds": 271,
+      "platformEntries": 140
+    },
+    {
+      "elapsedSeconds": 286,
+      "platformEntries": 147
+    },
+    {
+      "elapsedSeconds": 300,
+      "platformEntries": 150
+    },
+    {
+      "elapsedSeconds": 314,
+      "platformEntries": 150
+    },
+    {
+      "elapsedSeconds": 329,
+      "platformEntries": 152
+    },
+    {
+      "elapsedSeconds": 343,
+      "platformEntries": 152
+    },
+    {
+      "elapsedSeconds": 358,
+      "platformEntries": 153
+    },
+    {
+      "elapsedSeconds": 372,
+      "platformEntries": 153
+    },
+    {
+      "elapsedSeconds": 387,
+      "platformEntries": 153
+    },
+    {
+      "elapsedSeconds": 401,
+      "platformEntries": 153
+    },
+    {
+      "elapsedSeconds": 416,
+      "platformEntries": 154
+    },
+    {
+      "elapsedSeconds": 430,
+      "platformEntries": 156
+    },
+    {
+      "elapsedSeconds": 445,
+      "platformEntries": 158
+    },
+    {
+      "elapsedSeconds": 459,
+      "platformEntries": 158
+    },
+    {
+      "elapsedSeconds": 473,
+      "platformEntries": 158
+    },
+    {
+      "elapsedSeconds": 488,
+      "platformEntries": 158
+    },
+    {
+      "elapsedSeconds": 502,
+      "platformEntries": 158
+    },
+    {
+      "elapsedSeconds": 517,
+      "platformEntries": 158
+    },
+    {
+      "elapsedSeconds": 531,
+      "platformEntries": 158
+    },
+    {
+      "elapsedSeconds": 546,
+      "platformEntries": 158
+    },
+    {
+      "elapsedSeconds": 560,
+      "platformEntries": 159
+    },
+    {
+      "elapsedSeconds": 575,
+      "platformEntries": 159
+    },
+    {
+      "elapsedSeconds": 589,
+      "platformEntries": 159
+    },
+    {
+      "elapsedSeconds": 603,
+      "platformEntries": 159
+    },
+    {
+      "elapsedSeconds": 618,
+      "platformEntries": 159
+    },
+    {
+      "elapsedSeconds": 632,
+      "platformEntries": 42
+    },
+    {
+      "elapsedSeconds": 647,
+      "platformEntries": 134
+    },
+    {
+      "elapsedSeconds": 661,
+      "platformEntries": 146
+    },
+    {
+      "elapsedSeconds": 676,
+      "platformEntries": 148
+    },
+    {
+      "elapsedSeconds": 690,
+      "platformEntries": 148
+    },
+    {
+      "elapsedSeconds": 705,
+      "platformEntries": 150
+    },
+    {
+      "elapsedSeconds": 719,
+      "platformEntries": 150
+    },
+    {
+      "elapsedSeconds": 734,
+      "platformEntries": 150
+    },
+    {
+      "elapsedSeconds": 748,
+      "platformEntries": 150
+    },
+    {
+      "elapsedSeconds": 762,
+      "platformEntries": 150
+    },
+    {
+      "elapsedSeconds": 777,
+      "platformEntries": 150
+    },
+    {
+      "elapsedSeconds": 791,
+      "platformEntries": 150
+    },
+    {
+      "elapsedSeconds": 806,
+      "platformEntries": 150
+    },
+    {
+      "elapsedSeconds": 820,
+      "platformEntries": 152
+    },
+    {
+      "elapsedSeconds": 835,
+      "platformEntries": 152
+    }
+  ],
+  "platform": {
+    "document": "platform",
+    "ready": "complete",
+    "htmlBytes": 109132,
+    "documentStatus": 200,
+    "documentMs": 21705,
+    "elements": {
+      "meta": 3,
+      "title": 1,
+      "iframe": 12,
+      "script": 154,
+      "link": 99,
+      "a": 16,
+      "div": 134,
+      "span": 9,
+      "header": 1,
+      "nav": 1,
+      "img": 16,
+      "ul": 5,
+      "li": 7,
+      "svg": 7,
+      "button": 5,
+      "main": 1,
+      "dialog": 1,
+      "footer": 1,
+      "section": 1,
+      "h2": 1,
+      "p": 3,
+      "label": 1,
+      "input": 1,
+      "noscript": 6
+    },
+    "dimensions": [
+      {
+        "tag": "iframe",
+        "width": 0,
+        "height": 0,
+        "displayWidth": 1280,
+        "displayHeight": 1200
+      }
+    ],
+    "resourceEntries": 152,
+    "byInitiator": {
+      "iframe": {
+        "entries": 3,
+        "encodedBytes": 0,
+        "transferBytes": 0,
+        "httpErrors": 0
+      },
+      "script": {
+        "entries": 34,
+        "encodedBytes": 356653,
+        "transferBytes": 2322,
+        "httpErrors": 0
+      },
+      "fetch": {
+        "entries": 32,
+        "encodedBytes": 6355,
+        "transferBytes": 7855,
+        "httpErrors": 0
+      },
+      "img": {
+        "entries": 58,
+        "encodedBytes": 336,
+        "transferBytes": 2736,
+        "httpErrors": 0
+      },
+      "xmlhttprequest": {
+        "entries": 21,
+        "encodedBytes": 0,
+        "transferBytes": 0,
+        "httpErrors": 0
+      },
+      "beacon": {
+        "entries": 3,
+        "encodedBytes": 0,
+        "transferBytes": 0,
+        "httpErrors": 0
+      },
+      "other": {
+        "entries": 1,
+        "encodedBytes": 0,
+        "transferBytes": 0,
+        "httpErrors": 0
+      }
+    },
+    "byFormat": {
+      "other": 104,
+      "js": 21,
+      "gif": 23,
+      "png": 1,
+      "jpg": 1,
+      "html": 2
+    },
+    "engineHints": [],
+    "visibleError": false
+  },
+  "updated": "2026-12-18T08:42:59.670Z"
+}
