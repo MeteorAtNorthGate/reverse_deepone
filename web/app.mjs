@@ -1,13 +1,15 @@
 import * as G from './game.mjs'
 import * as views from './views.mjs'
 import {gallery,listCast,castIndex,castDetail,perPage} from './gallery.mjs'
-import {battle,dialog,story} from './scenes.mjs'
-import {esc,btn} from './ui.mjs'
+import {battle,dialog,story,replayButton,trackLabel} from './scenes.mjs'
+import {esc,btn,square} from './ui.mjs'
 import {request,writer,download,audioPlayer} from './client.mjs'
 import * as annex from './extras.mjs'
 import {mediaPlayer,cuts} from './player.mjs'
 import {portraitRenderer} from './upscale.mjs'
-import {face} from './expressions.mjs'
+import {homeVoice} from './home-voice.mjs'
+import {battleSong,battleSongs,canEnter,setChapter,pitchLabel} from './campaign.mjs'
+import {breakMirror} from './encounter.mjs'
 
 const $=q=>document.querySelector(q)
 const root=$('#game'), view=$('#view'), modal=$('#modal')
@@ -16,7 +18,7 @@ const ui={page:'home',panel:'',banner:0,slot:0,id:'1001',category:'quest',group:
 const ctx={ui}
 const player=mediaPlayer($('#storyMedia'),toast)
 let loadingScenes,loadingFiles
-let s,save,audio,noticeTimer,turnTimer,readTimer,typeTimer,speechTimer,busy=false,typing=false
+let s,save,audio,chat,noticeTimer,turnTimer,readTimer,typeTimer,busy=false,typing=false
 const portraits=portraitRenderer(root,ui,()=>{
  s.settings.upscale=false
  persist()
@@ -43,6 +45,9 @@ async function start(){
  ctx.catalog=catalog
  ctx.letter=data.letter
  ctx.faces=data.expressions||{}
+ ctx.voices=data.voices
+ ctx.backdrops=new Set(data.backdrops||[])
+ ctx.scores=data.score||[]
  ctx.cast=castIndex(catalog,data.manifest.portraits)
  ctx.route=data.manifest.chapters.flat()
  ctx.cards=new Map(catalog.map(e=>{
@@ -51,7 +56,8 @@ async function start(){
  }))
  s=ctx.s=data.state?G.validate(data.state,ctx.cards,ctx.route.length):G.initial()
  save=writer(data.revision,savedError)
- audio=audioPlayer(data.manifest.music)
+ audio=audioPlayer(data.manifest.music,ctx.scores,ctx.voices?.pitch??0)
+ chat=homeVoice(ctx,audio)
  ui.n=latest()
  ui.id=s.cover
  draw()
@@ -59,6 +65,7 @@ async function start(){
 }
 function latest(){return Math.min(ctx.route.length-1,s.stars.length)}
 function draw(){
+ chat.stop()
  clearTimeout(turnTimer)
  clearTimeout(readTimer)
  clearInterval(typeTimer)
@@ -66,6 +73,8 @@ function draw(){
  root.classList.toggle('reduced',!s.settings.motion)
  root.dataset.screen=ui.page
  root.dataset.dialog=ui.panel
+ setChapter(ctx,root)
+ audio.score(s.settings,ctx.theme)
  if(ui.page==='story'){
    view.innerHTML=story(ctx)
    player.sync(ui.reader,s.settings)
@@ -90,19 +99,29 @@ function renderPanel(){
   media.volume=s.settings.voice/100
   media.onerror=()=>toast('无法读取此文件，请检查素材包或媒体格式')
  }
- view.inert=!!ui.panel
+ view.inert=!!ui.panel||!!ui.entering
  portraits.refresh()
  const log=$('.log')
  if(log)log.scrollTop=log.scrollHeight
 }
 function show(type){
+ chat.stop()
+ if(ui.panel==='mixer')stopSamples()
+ if(type==='mixer')audio.speak(s.settings,'')
  ui.panel=type
  clearTimeout(turnTimer)
  clearTimeout(readTimer)
  if(ui.reader) finishTyping()
  renderPanel()
 }
+function stopSamples(){
+ ui.listening=''
+ audio.speak(s.settings,'')
+ audio.score(s.settings,ctx.theme)
+}
 function close(){
+ chat.stop()
+ if(ui.panel==='mixer')stopSamples()
  ui.panel=''
  ui.viewer=null
  renderPanel()
@@ -175,12 +194,19 @@ async function locateFile(){
  go('extras')
 }
 function refreshSound(){
- const sel=ui.page==='story'?'.reader [data-act="sound"]':'header button[data-act="sound"]'
- const button=$(sel)
- if(button){
+ if(ui.page==='story'){
+  const button=$('.reader [data-act="sound"]')
+  const on=s.settings.sound
+  if(button)button.outerHTML=square('sound',on?'sound':'mute',on?'静音':'开启声音')
+  $('.readBottom [data-act="replayVoice"]')?.remove()
+  $('.readBottom small')?.insertAdjacentHTML('afterend',replayButton(ctx))
+ }else if(ui.page==='battle'){
+  const label=$('.battleTrack')
+  if(label)label.outerHTML=trackLabel(ctx)
+ }else{
   const holder=document.createElement('div')
-  holder.innerHTML=ui.page==='story'?story(ctx):views.chrome(ctx)
-  button.replaceWith(holder.querySelector('[data-act="sound"]'))
+  holder.innerHTML=views.chrome(ctx)
+  $('header button[data-act="sound"]')?.replaceWith(holder.querySelector('[data-act="sound"]'))
  }
  player.volumeFor(s.settings)
 }
@@ -199,6 +225,7 @@ function toggleFavorite(id){
 // The bookmark stores only a script key, explicit choices and a line number.
 async function read(id,stage=null,answers=[],at=0,origin=null,locate=null,resuming=false){
  if(busy||!ctx.cards.has(id))return
+ chat.stop()
  busy=true
  try{
   const data=await request('/api/story?'+new URLSearchParams({id,answers:answers.join(',')}))
@@ -253,7 +280,7 @@ function typeLine(){
    scheduleRead()
    return
  }
- audio.speak(s.settings,row.voice,!!r.assets)
+ audio.speak(s.settings,row.voice,!!r.assets,row.reaction)
  if(!row.text||row.options||s.settings.speed===0||ui.hide){
    finishTyping()
    return
@@ -285,7 +312,7 @@ function scheduleRead(){
  }
 }
 function advance(){
- if(ui.page!=='story'||ui.panel||busy)return
+ if(ui.page!=='story'||ui.panel||busy||ui.entering)return
  const r=ui.reader
  if(ui.hide){ui.hide=false;$('.reader').classList.remove('conceal');scheduleRead();return}
  if(typing){finishTyping();return}
@@ -298,7 +325,7 @@ function advance(){
  bookmark()
  draw()
 }
-function finishStory(done){
+function finishStory(done,skipToBattle=false){
  const r=ui.reader, e=ctx.cards.get(r.id)
  const state=progress(r.id)
  if(done&&!state.read.includes(r.id))state.read.push(r.id)
@@ -312,6 +339,7 @@ function finishStory(done){
   ui.nextId=group[group.indexOf(e)+1]?.id
  }
  persist()
+ if((done||skipToBattle)&&canEnter(r,s,ctx.route))return startFight()
  show('finished')
 }
 function jump(at){
@@ -324,14 +352,39 @@ function jump(at){
  draw()
 }
 
-function startFight(){
- ui.battle=G.createBattle(s,ui.n)
- ui.prize=null
- go('battle')
+async function startFight(){
+ if(ui.entering)return
+ const fromStory=ui.page==='story'
+ if(fromStory&&!canEnter(ui.reader,s,ctx.route))return
+ const n=fromStory?ui.reader.stage:ui.n
+ const next=G.createBattle(s,n)
+ const enter=()=>{
+  ui.n=n
+  ui.battle=next
+  ui.prize=null
+  if(ui.page==='battle')audio.score(s.settings,battleSong(n,s.settings.battleSong),true)
+  go('battle')
+ }
+ if(!fromStory){enter();return}
+ clearTimeout(readTimer)
+ clearInterval(typeTimer)
+ ui.entering=true
+ ui.panel=''
+ renderPanel()
+ audio.fracture(s.settings)
+ try{
+  if(s.settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   await breakMirror(root,n,enter)
+  }else enter()
+ }finally{
+  ui.entering=false
+  view.inert=!!ui.panel
+  scheduleTurn()
+ }
 }
 function scheduleTurn(){
  clearTimeout(turnTimer)
- if(ui.page==='battle'&&!ui.panel&&ui.autoBattle&&!ui.battle.outcome){
+ if(ui.page==='battle'&&!ui.entering&&!ui.panel&&ui.autoBattle&&!ui.battle.outcome){
   turnTimer=setTimeout(()=>attack(G.autoCommand(ui.battle)),ui.fast?430:980)
  }
 }
@@ -356,28 +409,19 @@ function partner(step){
  persist()
  draw()
 }
-function talk(){
- const lines=['准备好了吗？这次也一起走吧。','听，鲸群正在经过穹顶。','今天的记录，就由我们一起写吧。']
- const bubble=$('.speech')
- const n=(ui.chat||0)%lines.length
- bubble.textContent=lines[n]
- ui.chat=(ui.chat||0)+1
- bubble.hidden=false
- clearTimeout(speechTimer)
- const layer=$('.heroPlace .facePatch')
- const art=$('.hero')?.dataset.art
- if(layer)layer.outerHTML=face(art,ctx.faces,['smile','surprise','shy'][n])
- speechTimer=setTimeout(()=>{
-  bubble.hidden=true
-  if(bubble.isConnected&&$('.heroPlace .facePatch'))$('.heroPlace .facePatch').outerHTML=face(art,ctx.faces,'normal')
- },3000)
+function enableSound(){
+ if(s.settings.sound)return
+ s.settings.sound=true
+ audio.update(s.settings)
+ refreshSound()
+ persist()
 }
 
 async function handle(action){
- if(!s||busy)return
+ if(!s||busy||ui.entering)return
  if(ui.battle?.outcome&&!ui.panel)return
  const [a,v]=action.split(':'), r=ui.reader
- if(a!=='act')audio.cue(s.settings,a==='answer'?'choice':'click')
+ if(!['act','talk','hear','say','wish','advance','testPitch','listenSong','skipFight'].includes(a))audio.cue(s.settings,a==='answer'?'choice':'click')
  switch(a){
   case 'go':return go(v)
   case 'back':return go('home')
@@ -388,8 +432,10 @@ async function handle(action){
    break
   case 'sound':
    s.settings.sound=!s.settings.sound
+   if(!s.settings.sound&&ui.listening)stopSamples()
    audio.update(s.settings);persist()
-   if(r&&s.settings.sound)audio.speak(s.settings,r.frames[r.at].voice,!!r.assets)
+   chat.replay()
+   if(r&&s.settings.sound&&!r.shots.length&&ui.panel!=='mixer')audio.speak(s.settings,r.frames[r.at].voice,!!r.assets,r.frames[r.at].reaction)
    if(ui.panel)renderPanel()
    refreshSound()
    break
@@ -414,11 +460,46 @@ async function handle(action){
    persist();go('home');toast('存档已恢复');break
   }
   case 'missions':case 'gift':case 'settings':case 'guide':case 'retreat':case 'skip':case 'history':show(a);break
+  case 'mixer':case 'chapters':show(a);break
+  case 'reactions':
+   s.settings.reactions=!s.settings.reactions
+   persist();renderPanel();refreshSound();break
+  case 'battleSong':
+   if(v!=='auto'&&!Object.hasOwn(battleSongs,v))return
+   s.settings.battleSong=v
+   if(ui.page==='battle')ctx.theme=battleSong(ui.n,v)
+   stopSamples()
+   persist();renderPanel();refreshSound();break
+  case 'listenSong':
+   if(!Object.hasOwn(battleSongs,v))return
+   if(!s.settings.music)return toast('音乐音量为 0，请在设置中调高音乐音量')
+   enableSound()
+   if(ui.listening===v)stopSamples()
+   else{
+    ui.listening=v
+    audio.speak(s.settings,'')
+    audio.score(s.settings,v,true)
+   }
+   renderPanel();break
+  case 'testPitch':
+   if(!s.settings.voice)return toast('语音音量为 0，请在设置中调高语音音量')
+   enableSound()
+   stopSamples()
+   audio.speak(s.settings,'',false,null,ctx.voices.birthday[s.cover])
+   renderPanel();break
   case 'claim':
    if(G.claim(s,v)){persist();draw();toast('奖励已收下')}break
   case 'banner':ui.banner=+v;draw();break
   case 'partner':partner(+v);break
-  case 'talk':talk();break
+  case 'talk':chat.talk();break
+  case 'voiceList':case 'voiceNotes':show(a);break
+  case 'say':close();chat.talk(+v);break
+  case 'hear':case 'wish':
+   if(!s.settings.voice)return toast('语音音量为 0，请在设置中调高语音音量')
+   enableSound()
+   if(a==='wish')chat.wish()
+   else chat.replay()
+   break
   case 'detail':ui.id=v;go('units');break
   case 'unit':ui.id=v;draw();break
   case 'outfit':ui.dress=v||s.cover;show('outfit');break
@@ -442,9 +523,15 @@ async function handle(action){
    ui.n=((Math.floor(ui.n/10)+Number(v)+count)%count)*10
    draw();break
   }
-  case 'latest':ui.n=latest();draw();break
+  case 'selectChapter':{
+   const first=+v*10
+   if(!Number.isInteger(first)||first<0||first>=ctx.route.length)return
+   ui.n=Math.floor(latest()/10)===+v?latest():first
+   ui.panel='';draw();break
+  }
+  case 'latest':ui.n=latest();ui.panel='';draw();break
   case 'stage':ui.n=+v;draw();break
-  case 'fight':startFight();break
+  case 'fight':return startFight()
   case 'act':attack(v);break
   case 'speed':ui.fast=!ui.fast;draw();break
   case 'autoBattle':ui.autoBattle=!ui.autoBattle;draw();break
@@ -492,12 +579,13 @@ async function handle(action){
   case 'clipRestart':player.restart();break
   case 'clipNext':player.next();break
   case 'replayVoice':
-   if(!s.settings.sound){s.settings.sound=true;audio.update(s.settings);refreshSound();persist()}
-   audio.speak(s.settings,r.frames[r.at].voice,!!r.assets)
+   enableSound()
+   audio.speak(s.settings,r.frames[r.at].voice,!!r.assets,r.frames[r.at].reaction)
    scheduleRead();break
   case 'page':ui.p=v==='first'?0:v==='last'?1e6:ui.p+Number(v);updateList();break
   case 'fav':toggleFavorite(v);break
-  case 'storyStage':case 'replayStory':
+  case 'replayStory':ui.autoRead=false;return read(ctx.route[ui.n],null,[],0,'quest')
+  case 'storyStage':
    ui.autoRead=false;return read(ctx.route[ui.n],ui.n)
   case 'read':ui.autoRead=false;return read(v)
   case 'scene':ui.autoRead=false;return read(v,null,[],0,'extras',ui.extras.source?.path)
@@ -508,9 +596,10 @@ async function handle(action){
   }
   case 'prev':jump(r.at-1);break
   case 'line':jump(+v);break
-  case 'skipYes':finishStory(false);break
+  case 'skipYes':return finishStory(false)
+  case 'skipFight':return finishStory(false,true)
   case 'nextStory':return read(ui.nextId)
-  case 'restart':return read(r.id,r.stage)
+  case 'restart':return read(r.id,r.stage,[],0,r.origin)
   case 'advance':advance();break
   case 'answer':{
    const f=r.frames[r.at], answers=r.answers.slice(0,f.index)
@@ -536,7 +625,8 @@ document.addEventListener('input',e=>{
  const t=e.target
  if(t.dataset.option){
   s.settings[t.dataset.option]=+t.value
-  t.nextElementSibling.textContent=t.value
+  t.nextElementSibling.textContent=t.dataset.option==='pitch'?pitchLabel(+t.value):t.value
+  if(t.dataset.option==='pitch')audio.speak(s.settings,'')
   audio.update(s.settings);player.volumeFor(s.settings);persist()
  }else if(t.id==='sceneSearch'||t.id==='fileSearch'){
   ui[ui.page].search=t.value;updateAnnex()
@@ -597,6 +687,7 @@ document.addEventListener('keydown',e=>{
   if(/^[1-9]$/.test(e.key)) $(`[data-act="answer:${e.key}"]`)?.click()
  }
 })
+window.addEventListener('pagehide',()=>chat?.stop())
 start().catch(e=>{
  console.error(e)
  view.innerHTML=`<div class="loading">加载失败　${esc(e.message)}<br>请检查本地服务及存档后刷新。</div>`

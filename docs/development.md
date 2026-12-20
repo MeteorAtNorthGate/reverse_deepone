@@ -18,6 +18,7 @@ python -X utf8 server.py --port 8732 --save-dir .test\design
 | 顶栏与底栏 | `views.mjs → sections, chrome` | `home.css` 的 `header` 和 `nav` |
 | 主页立绘、签名、左侧快捷入口、宣传图、出击按钮 | `views.mjs → home, banner` | `home.css` 的 `.hero`、`.signature`、`.shortcuts`、`.promo`、`.gate` |
 | 关卡与路径 | `views.mjs → quest, spots` | `panels.css` 的 `.map`、`.waypoint`、`.stage` |
+| 分章选景、音乐、碎镜 | `campaign.mjs`、`campaign-panels.mjs`、`encounter.mjs` | `campaign.css`、`chapters/` |
 | 编队、角色、召唤 | `views.mjs → team, units, summon, tile` | `panels.css` 的 `.slots`、`.unitInfo`、`.tile`、`.spell` |
 | 回想检索与人物图鉴 | `views.mjs → archive, filtered`、`gallery.mjs` | `panels.css` 的 `.archive`、`.gallery` |
 | 版本、素材检索和文件预览 | `extras.mjs → extras, sceneRows, files, fileViewer` | `extras.css` |
@@ -42,6 +43,40 @@ python -X utf8 server.py --port 8732 --save-dir .test\design
 - `audit.py --verify` 生成只读盘点结果，并沿每个可达选项确认匹配且可用的画面与语音在播放序列中出现。`inventory/scenes.csv` 按篇列出缺失数量，`missing.csv` 汇总扩展回想中原目录没有的路径。只按路径匹配，保留各版本原文。
 - 普通进度保存在 `s`，扩展进度放在 `s.scenes`。从旧存档恢复时补齐新增字段。书签按行和选项恢复，视频从该行对应的片段开头播放。保存不包含媒体内容。
 - `build.py` 把基础剧本、媒体及目录写入中间 ZIP，逐项回读比对，再与 `web`、Python 服务和恢复片段打包为 EXE。大资源包在旁边按需读取。源码或 EXE 都可以用 `--assets` 指定独立 ZIP 或 `download` 文件夹。`--resources` 指定含基础故事的完整原目录。
+
+## 交谈和生日信
+
+`web/home-voice.mjs` 根据 `artOf(s,s.cover)` 选取衣装列表。每条交谈是一组有序发言，`unit` 表示正在说话的人，`mood` 表示建议表情。客串伙伴发言时在气泡标明姓名，主页立绘恢复原表情。点击「重听」只重播当前发言。换装轮换位置只保存在本次会话，不增加存档字段。生日祝福按 `s.cover` 独立选择，同领取状态无关。
+
+游戏从 `/api/game` 的 `voices` 取得日中字幕、时长和 MP3 路径。每次发言使用单独的 Audio 实例，只允许当前实例推进下一段。正常播完按 ended 事件切换，静音和缺件按中文字数计时。重绘、开关弹窗、跳转和离开页面都会取消播放和计时器，恢复音乐音量。设置里的语音音量为零时只显示文字。
+
+生成文件位于 Git 忽略的 `web/voices`，由 `build.py` 随网页一起复制进 EXE。没有索引的源码版使用原有三句话。只改 UI 时保留该目录即可。若在新目录构建带配音的版本，先还原该目录或按[配音制作说明](../tools/voices/README.md)重做。测试发行版时在 `tests/check_release.py` 的端口参数后追加 `--voices`，逐条核对索引、MP3 内容和文件指纹。
+
+## 主线演出
+
+按 `manifest.chapters.flat()` 的顺序取场景，每 10 关一章。原脚本目录中有跳号，第 10 章对应 `10011`。回想按实际脚本 ID 查场景。地名、色调和 5 首场景曲在 `web/campaign.mjs`。背景为[各章单独生成的 PNG](chapter-art.md)，共 17 张。
+
+从关卡进入时，`canEnter` 同时核对脚本、关卡号和星数进度。读完先结清书签、登记已读，然后进入战斗。跳过不登记已读。回想和战后回顾传入空关卡号。碎镜先画出当前背景、在场立绘和可见表情，约 190 毫秒时切换底层页面和配乐，碎片继续掉落。转场中锁定输入并暂缓自动战斗。没有可用画布、未加载背景或减少动效时可以直接入场。
+
+原始素材和新增音频走不同的目录。主线短句由 `quest_voice.py` 按说话人和台词选取，优先保留原配音。关卡设定和验证在 `game.mjs`，旧存档默认 `pitch=1.5`、`reactions=true`、`battleSong="auto"`。音高只作用于合成音频。前端用目标与录音之间的半音差计算播放速率，默认播放速率为 1。
+
+### 重建自用音乐
+
+本机的普通 MP3 原件在 `F:\CloudMusic`。运行下列命令需要 NumPy 和 FFmpeg，找不到 FFmpeg 命令时脚本会尝试使用 `imageio-ffmpeg`。
+
+```powershell
+python -X utf8 tools\campaign\music.py 'F:\CloudMusic'
+```
+
+脚本只读取相应文件名的普通 MP3，保留原件。它调整曲首和响度、去掉封面和元数据，输出到 `web/score`。加 `--force` 重新处理整套音乐。每次运行都会用固定随机种子合成约 1.64 秒的立体声碎镜音效。独立的音乐、音效、语音音量分别控制三类声音。播放长曲目支持分段读取。
+
+| 场合 | 曲目 |
+| --- | --- |
+| 地图与对话 | StudioEIM《Aquarium》《Sleepy Wood》《神秘的航行》，梶浦由記《A Tender Feeling》《Will》 |
+| 普通战 | Wall5 Project《力の解放》，光宗信吉《熱き決闘者たち》 |
+| 首领战 | 遠藤正明《Clear Mind》，KIMERU《Overlap》 |
+
+音乐来自本机私人曲库，各曲权利归原权利人。请保留 `web/score`、`web/reactions`、`web/voices` 三个本地目录以便离线重建，三者不随 Git 传输。缺少某组可选音频时仍能运行游戏。手动替换音乐后重启程序。已有浏览器缓存时刷新缓存再试听。
 
 ## 表情差分
 
@@ -71,7 +106,7 @@ python -X utf8 tools/import_anime4k.py 'I:\Magpie_v0.10.3' --check
 
 ```powershell
 python -X utf8 -m unittest discover -s tests -v
-node --test tests/test_game.mjs
+node --test tests/test_game.mjs tests/test_home_voice.mjs tests/test_campaign.mjs
 python -X utf8 audit.py --verify
 python -X utf8 tests/preview.py
 ```
@@ -88,6 +123,12 @@ python -X utf8 tests/preview.py
 | `hdFallback` | 用 `tests/preview.py --no-gpu` 模拟显卡不可用，验证开关回退和原图显示 |
 | `faceGallery`、`faceGallery-1001-100107`、`faceGallery-1808`、`faceHd` | 原画与五格差分、换装、围巾遮挡和超分 |
 | `faceHome`、`faceTimeout`、`faceSettings`、`faceOff` | 主页交谈、超时恢复、超分与表情开关 |
+| `chatTalk`、`chatList`、`chatSwitch`、`chatGift`、`voiceNotes` | 初始静音、新稿、双语列表、人物与服装切换、生日信、合成配音署名 |
+| `chatAudio`、`chatGiftAudio`、`chatDuo` | 连点停播、音量、静音与重听、领取后重播、切换到剧情、客串先开口、音乐等整段结束后恢复 |
+| `chatMatrix`、`chatDecode`、`chatGiftLong` | 使用临时存档轮换全部 288 段交谈，检查 31 套衣装、日中字幕、气泡边界和 12 句祝福，逐条解码 303 条 MP3，模拟 160 字多行生日信 |
+| `chapters`、`mixer`、`campaignMap`、`campaignLocked` | 查看章节与声音面板，遍历 17 章和阅读器，确认未解锁及回想只读 |
+| `campaignFlow`、`campaignGlass`、`campaignBookmark`、`campaignBoss` | 实测短语音、跳过迎战、撤退、末句续读、首领曲与关闭动效。Glass 会保留一帧真实碎镜供截图 |
+| `campaignMixer`、`campaignDecode` | 试听 4 首战斗曲，切换音高和短句，核对保存、重播和战斗曲名，逐条解码全部可达的 340 个短句 |
 | `faceStory`、`faceBranch` → `faceReload` | 按站位换表情，回退重选后重载存档 |
 | `faceInterlude`、`faceInterludeAuto` | 定时镜头、主动推进、暂停、回退及续读行号 |
 | `checkpoint` → `reload` | 在锁定关卡中阅读，刷新后续读，不应解锁战斗 |
@@ -127,7 +168,7 @@ python -X utf8 build.py --mode lean
 
 ```powershell
 .\Reverie.exe --no-browser --port 18733
-python -X utf8 tests/check_release.py --port 18733 --headers --routes
+python -X utf8 tests/check_release.py --port 18733 --headers --routes --voices --campaign
 python -X utf8 tests/check_upscale.py --port 18733 --all
 ```
 

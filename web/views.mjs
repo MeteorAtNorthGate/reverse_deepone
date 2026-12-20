@@ -1,5 +1,6 @@
 import * as G from './game.mjs'
 import {hero} from './expressions.mjs'
+import {playlist} from './home-voice.mjs'
 import {icon,btn,square,esc,portrait,sprite,tag,stars,num,reward,astro} from './ui.mjs'
 
 const sections = [
@@ -50,16 +51,17 @@ export function home(ctx) {
  ${btn('detail:'+u.id,`<b>${u.name}</b><small>${u.english}</small>`,'nameplate','角色详情')}
  ${btn('partner:1',icon('right',25),'','下一位')}
  </div>
+ ${playlist(ctx)?.length?btn('voiceList',icon('list',23)+' 交谈','voiceIndex','查看当前衣装的交谈列表'):''}
  <div class="launch">${btn('go:quest',`${astro()}<span class="portal"></span>
  <span class="portalLabel">${icon('swords',65)}<b>出击</b><small>Q U E S T</small></span>`,'gate','出击 · 选择关卡')}
  ${btn('go:quest',`<small>MAIN STORY　 /　${G.designation(n)}</small><b>${G.chapters[Math.floor(n/10)]}</b>${icon('right',26)}`,'chapterLink')}
  ${s.resume?btn('resume',icon('book',23)+' 继续阅读','resumeLink'):''}</div>
- <div class="speech" hidden></div>
+ <div class="speech" role="status" aria-live="polite" hidden></div>
  </section>`
 }
 
 const spots=[[73,345],[211,207],[365,274],[531,173],[710,226],[828,350],[668,451],[487,387],[329,497],[142,480]]
-export function quest({ui,s,route}){
+export function quest({ui,s,route,area}){
  const n=ui.n, f=G.stage(n), start=f.chapter*10, total=route.length
  const cleared=s.stars.slice(start,start+10), score=cleared.reduce((a,b)=>a+b,0)
  const locked=n>s.stars.length
@@ -81,17 +83,17 @@ export function quest({ui,s,route}){
          (k===n?'selected ':'')+(done?'cleared':k>s.stars.length?'locked':'next'),G.designation(k)+' '+G.stage(k).title)}
       ${done?stars(done):k===s.stars.length?'<small>NEXT</small>':`<small>${G.designation(k)}</small>`}</div>`
     }).join('')}
-   <div class="mapfoot">${btn('latest','定位进度','minor')}<span>★　${score} / 30</span></div>
+   <div class="mapfoot">${btn('chapters',icon('list',20)+' 章节一览','minor')}${btn('latest','定位进度','minor')}<span>★　${score} / 30</span></div>
   </div>
   <article class="stage frame">
-   <small>STAGE　${G.designation(n)}　${f.boss?'BOSS':''}</small>
+   <small>STAGE　${G.designation(n)}　${f.boss?'BOSS':area?.place||''}</small>
    <h2>${f.title}</h2>
    <div class="enemyPeek"><img src="/art/${f.art}.png" alt=""><b>${f.name}</b></div>
    <p>推荐等级　Lv. ${f.level}<span>弱点　<span style="color:${G.colors[f.weak]}">${G.elements[f.weak]}</span></span></p>
    <p>${s.stars[n]?'再战奖励':'首通奖励'} ${s.stars[n]?reward(Math.round(f.gold*.35),0):reward(f.gold,f.crystals)}</p>
    <p class="teamlink">小队战力　${G.power(s)} ${btn('go:team','调整编队 ›','link')}</p>
-   <div class="goRow">${btn('storyStage',icon('book',24)+' 阅读剧情','minor')}
-   ${btn('fight',locked?icon('lock',24)+' 未解锁':'开始战斗','primary',locked?'通关前一关后开放':'开始战斗',locked)}</div>
+   <div class="goRow">${btn('storyStage',icon('book',24)+(locked?' 阅读剧情':' 剧情出击'),'primary',locked?'只阅读剧情':'读完本篇后进入战斗')}
+   ${btn('fight',locked?icon('lock',24)+' 未解锁':'直接战斗','minor',locked?'通关前一关后开放':'跳过阅读，直接迎战',locked)}</div>
    <small class="labels">${locked?'先通关前一关，也可以直接阅读本篇。':`三星条件　胜利 / ${f.limit} 回合内 / 生命 ≥ 50%`}</small>
   </article>
  </section>`

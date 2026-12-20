@@ -1,6 +1,9 @@
 import {chapterControl} from './player.mjs'
 import {qualitySwitch} from './upscale.mjs'
 import {actor,preview} from './expressions.mjs'
+import {birthday,voiceList,voiceNotes} from './home-voice.mjs'
+import {canEnter,battleSongs} from './campaign.mjs'
+import {mixer,chapterGrid} from './campaign-panels.mjs'
 import * as G from './game.mjs'
 import {esc,btn,icon,square,stars,reward,tag,sprite,portrait,focus} from './ui.mjs'
 import {tile,categories,categoryOf} from './views.mjs'
@@ -20,14 +23,27 @@ function spell(b,s) {
   </svg>
  </div>`
 }
-export function battle({ui,s}) {
+export function trackLabel({s,area,theme,scores}){
+ const name=scores.includes(theme)?battleSongs[theme]?.[0]:'默认配乐'
+ return area?btn('mixer',icon('music',17)+' '+(s.settings.sound?name:'已静音'),'battleTrack','配乐与语音'):''
+}
+export function replayButton({ui,s}){
+ const f=ui.reader.shots[0]||ui.reader.frames[ui.reader.at]
+ if(f.voice)return btn('replayVoice',icon('sound',20)+' 重听','link','重听本句语音')
+ if(!s.settings.reactions||!f.reaction)return ''
+ return btn('replayVoice',icon('sound',20)+(s.settings.sound?' 重听短句':' 开声听短句'),'link','合成语气 · '+f.reaction.ja)
+}
+
+export function battle(ctx) {
+ const {ui,s}=ctx
  const b=ui.battle, f=b.foe, next=G.intent(b)
  return `<section class="battle ${b.last?'striking':'enter'} ${ui.fast?'fast':''}">
- <div class="arena"></div>
+ <div class="arena"></div><div class="floorSeal leftSeal"></div><div class="floorSeal rightSeal"></div>
  <div class="combatTop">${square('retreat','back','撤退')}<b>${G.designation(f.n)}　${f.title}</b>
  <strong>TURN　${G.pad(b.turn)} <small>/ 20</small></strong>
  ${btn('autoBattle','AUTO '+(ui.autoBattle?'ON':'OFF'),'minor '+(ui.autoBattle?'active':''))}
- ${btn('speed',ui.fast?'× 2':'× 1','minor')}${square('guide','info','战斗说明')}</div>
+ ${btn('speed',ui.fast?'× 2':'× 1','minor')}${square('mixer','music','配乐与语音')}${square('guide','info','战斗说明')}</div>
+ ${trackLabel(ctx)}
  <div class="enemyStatus"><h3>${f.name} <small>弱点　<span style="color:${G.colors[f.weak]}">${G.elements[f.weak]}</span></small></h3>
  <div class="track red"><i style="width:${100*b.enemy/f.hp}%"></i></div>
  <span>${b.enemy} / ${f.hp}</span>
@@ -49,12 +65,16 @@ export function battle({ui,s}) {
  </section>`
 }
 
-export function story({ui,s,cards,faces}){
+export function story({ui,s,cards,faces,area,backdrops,route}){
  const r=ui.reader, shot=r.shots[0], f=shot||r.frames[r.at], e=cards.get(r.id)
  const base=f.options?r.frames.slice(0,r.at).reverse().find(l=>l.text)||f:f
  const extra=!!r.assets, fav=(extra?s.scenes:s).favorites.includes(r.id)
  const cast=extra?[]:base.cast||[]
+ const last=r.at===r.frames.length-1
+ const fight=last&&!r.waiting&&canEnter(r,s,route)
+ const scene=area&&backdrops.has(area.id)
  return `<section class="reader ${ui.hide?'conceal':''} ${extra?'externalStory'+(!f.text&&!f.options?' stillOnly':''):'bg-'+base.bg}">
+ ${scene?`<img class="chapterArt" alt="" src="/chapters/${area.id}.png"><div class="chapterVeil"></div>`:''}
  <div class="sceneCast${shot?' interlude':''}">${cast.map((art,i)=>{
     const step=cast.length>3?100/cast.length:cast.length===3?29:38
     const width=cast.length>3?`width:${Math.round(1280*Math.sqrt(3/cast.length))}px;`:''
@@ -64,9 +84,10 @@ export function story({ui,s,cards,faces}){
  ${btn('advance','','surface','下一句')}
  <div class="readControls">
  ${square('exitStory','back','保存并退出')}
- <span>${extra?esc(e.title):r.stage!==null?G.designation(r.stage)+'　'+G.stage(r.stage).title:categories[categoryOf(e)]+'　'+esc(r.id.split('/').pop())}</span>
+ <span>${extra?esc(e.title):r.stage!==null?G.designation(r.stage)+'　'+G.stage(r.stage).title:categories[categoryOf(e)]+'　'+esc(r.id.split('/').pop())}
+ ${area?`<small class="place">${area.place}</small>`:''}</span>
  ${square('fav:'+r.id,'heart',fav?'取消收藏':'收藏',fav?'lit':'')}
- ${extra?square('sound',s.settings.sound?'sound':'mute',s.settings.sound?'静音':'开启声音'):''}
+ ${extra||area?square('sound',s.settings.sound?'sound':'mute',s.settings.sound?'静音':'开启声音'):''}
  ${shot?'':square('history','history','对话记录')}
  ${square('settings','settings','设置')}
  ${square('hide','eye','隐藏文字')}
@@ -78,8 +99,8 @@ export function story({ui,s,cards,faces}){
  <b class="speaker">${esc(base.name||'旁白')}</b>
  <p id="words"></p>
  <div class="readBottom">${btn('prev',icon('left',20)+' 上一句','link','上一句',r.at===0)} <small>${r.at+1} / ${r.frames.length}${r.waiting?'+':''}</small>
- ${f.voice?btn('replayVoice',icon('sound',20)+' 重听','link','重听本句语音'):''}
- ${!f.options?btn('advance',r.at===r.frames.length-1?'本篇结束　◆':'继续　◆','link'):''}</div></div>
+ ${replayButton({ui,s})}
+ ${!f.options?btn('advance',fight?icon('swords',21)+' 迎战　'+G.stage(r.stage).name:last?'本篇结束　◆':'继续　◆',fight?'link meetFoe':'link'):''}</div></div>
  </section>`
 }
 
@@ -96,7 +117,7 @@ function settings(s,ui,faces){
  ${slider('music','音乐音量',0,100,1)}${slider('effects','音效音量',0,100,1)}
  ${slider('voice','语音音量',0,100,1)}
  ${slider('speed','逐字间隔 (ms)',0,90,1)}${slider('delay','自动停留 (ms)',800,7000,100)}
- <div>${btn('export','导出存档','minor')}${btn('import','导入存档','minor')}<input id="file" type="file" accept=".json" hidden>
+ <div>${btn('mixer',icon('music',21)+' 配乐与语音','minor')}${btn('export','导出存档','minor')}${btn('import','导入存档','minor')}<input id="file" type="file" accept=".json" hidden>
  ${btn('close','完成','primary')}</div>
  <small>本地离线存档　·　逐字间隔设为 0 可即时显示全文</small></div>`
 }
@@ -109,13 +130,17 @@ export function dialog(ctx,type) {
  ${closable?square('close','close','关闭'):''}<h2>${title}</h2>${content}</div></div>`
  switch(type){
   case 'settings':return wrap('设置',settings(s,ui,ctx.faces),'prefs')
+  case 'mixer':return wrap('配乐与语音',mixer(ctx),'wideDialog soundDialog')
+  case 'chapters':return wrap('章节一览',chapterGrid(ctx),'atlasDialog')
+  case 'voiceList':return wrap(G.byId[s.cover].name+' · 交谈',voiceList(ctx),'wideDialog voiceDialog')
+  case 'voiceNotes':return wrap('交谈与祝福',voiceNotes(),'wideDialog')
   case 'showFaces':return wrap('表情一览',preview(ctx),'faceSheet')
   case 'missions':return wrap('观测任务',`<div class="tasks">${G.missions.map(m=>`<div>
   <span><b>${m.name}</b><small>${m.text}</small></span>${reward(m.gold,m.crystals)}
   ${s.claimed.includes(m.id)?'<small>已领取</small>':m.test(s)?ok('claim:'+m.id,'领取'):'<small>未完成</small>'}</div>`).join('')}</div>`,'wideDialog')
   case 'gift':return wrap('深海来信',`<div class="letter">${icon('gift',60)}
    <h3>生日快乐，兄弟！</h3><p>${esc(ctx.letter||'海面下的光要走很远，才会抵达这里。\n今天，整个拉莱耶为你亮灯。\n愿新的一岁，有时间玩喜欢的游戏，也有人陪你一起。')}</p>
-   ${reward(G.gift.gold,G.gift.crystals)}</div>${row(s.claimed.includes('gift')?ok('close','已收下心意'):ok('claim:gift','拆开礼物'))}`,'gift')
+   ${birthday(ctx)}${reward(G.gift.gold,G.gift.crystals)}</div>${row(s.claimed.includes('gift')?ok('close','已收下心意'):ok('claim:gift','拆开礼物'))}`,'gift')
   case 'outfit':{
    const u=G.byId[ui.dress]
    return wrap(u.name+' · 衣装',`<div class="wardrobe">${u.forms.map((a,i)=>btn('dress:'+a,sprite(a)+`<small>${G.artOf(s,u.id)===a?'使用中':'衣装 '+G.pad(i+1)}</small>`,'outfit '+(G.artOf(s,u.id)===a?'selected':''))).join('')}</div>`,'wideDialog')
@@ -135,10 +160,10 @@ export function dialog(ctx,type) {
     `<p>${b.hp?'已到达 20 回合上限。':'小队生命耗尽。'}试试强化队员，或在敌方重击时选择防御。</p>${row(btn('quitFight','关卡选择','minor')+ok('fight','再次挑战'))}`,'',false)
   }
   case 'history':return wrap('对话记录',`<div class="log">${ui.reader.frames.slice(0,ui.reader.at+1).map((f,i)=>btn('line:'+i,`<b>${esc(f.options?'选择':f.name||'旁白')}</b><span>${esc(f.options?f.options[f.selected-1]||'等待选择':f.text||'画面')}</span>`)).join('')}</div>`,'wideDialog')
-  case 'skip':return wrap('跳过剧情',`<p>跳过本篇？仍可在回想里重新阅读。</p>${row(cancel+ok('skipYes','跳过'))}`)
+  case 'skip':return wrap('跳过剧情',`<p>跳过本篇？仍可在回想里重新阅读。</p>${row(cancel+(canEnter(ui.reader,s,route)?btn('skipYes','仅跳过','minor')+ok('skipFight','直接迎战'):ok('skipYes','跳过')))}`)
   case 'finished':return wrap('本篇结束',`<p>${esc(ctx.cards.get(ui.reader.id).title)}</p>
-  ${row(btn('exitStory',ui.reader.stage!==null?'关卡选择':'返回回想','minor')+btn('restart','重新阅读','minor')+
-    (ui.reader.stage!==null&&ui.reader.stage<=s.stars.length?ok('fight','开始战斗'):ui.nextId?ok('nextStory','下一篇　›'):''))}`,'',false)
+  ${row(btn('exitStory',ui.reader.origin==='quest'?'关卡选择':'返回回想','minor')+btn('restart','重新阅读','minor')+
+    (canEnter(ui.reader,s,route)?ok('fight','开始战斗'):ui.nextId?ok('nextStory','下一篇　›'):''))}`,'',false)
   case 'replace':return wrap('恢复存档',`<p>载入「${esc(ui.importing.name)}」的进度？当前进度将被覆盖。</p>${row(cancel+ok('replaceSave','确认导入'))}`)
  }
 }

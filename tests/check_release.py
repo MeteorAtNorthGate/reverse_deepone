@@ -1,9 +1,11 @@
 """Validate a running portable release. No writes, login, screenshots or dialogue dumps."""
 import argparse
+import hashlib
 from http.client import HTTPConnection
 from io import BytesIO
 from pathlib import Path
 import json
+import re
 import sys
 from urllib.parse import urlencode
 import zipfile
@@ -57,7 +59,7 @@ def inspect_routes(path):
         library.root.root.close()
 
 
-def check(port, path):
+def check(port, path, require_voices=False, require_campaign=False):
     def request(route, status=200, method="GET", **headers):
         connection = HTTPConnection("127.0.0.1", port, timeout=90)
         try:
@@ -73,6 +75,69 @@ def check(port, path):
 
     source = Assets(path)
     game = get("/api/game")
+    if require_campaign:
+        web = ROOT / "web"
+        assert game["backdrops"] == [f"{i:02}" for i in range(1,18)]
+        assert set(game["score"]) == {"tender", "aquarium", "wood", "voyage", "will",
+                                      "clear", "overlap", "duel", "release", "fracture"}
+        assert game["voices"]["pitch"] == 1.5
+        for script in ("campaign.css", "campaign.mjs", "campaign-panels.mjs", "encounter.mjs"):
+            assert request("/"+script)[1] == (web/script).read_bytes()
+        unique = set()
+        for name in game["backdrops"]:
+            ref = "chapters/"+name+".png"
+            headers, body = request("/"+ref)
+            assert headers["Content-Type"] == "image/png" and body.startswith(b"\x89PNG")
+            assert body == (web/ref).read_bytes()
+            unique.add(hashlib.sha256(body).digest())
+        assert len(unique) == 17
+        for name in game["score"]:
+            ref = "score/"+name+".mp3"
+            headers, body = request("/"+ref)
+            assert headers["Content-Type"] == "audio/mpeg" and len(body) > 18000
+            assert body == (web/ref).read_bytes()
+            assert request("/"+ref,206,Range="bytes=-32")[1] == body[-32:]
+            assert request("/"+ref,206,Range="bytes=8192-8223")[1] == body[8192:8224]
+        bank = json.loads((web/"reactions/index.json").read_bytes())
+        assert len(bank) == 33 and sum(map(len,bank.values())) == 340
+        for unit, cues in bank.items():
+            for cue, row in cues.items():
+                clip = row["clip"]
+                assert re.fullmatch(r"R\d{4}-[a-z]+\.mp3\?v=[a-f0-9]{12}",clip)
+                headers, body = request("/reactions/"+clip)
+                assert headers["Content-Type"] == "audio/mpeg" and len(body) > 2000
+                assert body == (web / "reactions" / f"R{unit}-{cue}.mp3").read_bytes()
+                assert hashlib.sha256(body).hexdigest()[:12] == clip.split("=")[1]
+        opening = get("/api/story?id=quest/10001/100101001")["frames"]
+        assert opening[0]["reaction"] == bank["1014"]["hey"]
+        event = get("/api/story?id=event/20198/1042404")["frames"]
+        assert not any("reaction" in row for row in event)
+        for ref in ("/reactions/index.json", "/score/index.json", "/chapters/00.png"):
+            request(ref,404)
+        print("Verified 17 chapter paintings, 9 music tracks, glass and 340 short clips for 33 speakers.",flush=True)
+    if require_voices:
+        assert game.get("voices") == json.loads((ROOT / "web/voices/index.json").read_bytes())
+        voices = game["voices"]
+        assert len(voices["home"]) == 31 and len(voices["birthday"]) == 12
+        queues = list(voices["home"].values())
+        assert sum(map(len, queues)) == 288
+        assert sum(len(group) == 2 for queue in queues for group in queue) == 3
+        turns = [turn for queue in queues for group in queue for turn in group]
+        turns.extend(voices["birthday"].values())
+        assert len(turns) == len({row["id"] for row in turns}) == 303
+        size = 0
+        for row in turns:
+            clip = row["clip"]
+            assert re.fullmatch(r"(?:C\d{3}-[123][ab]?|B\d{4})\.mp3\?v=[a-f0-9]{12}", clip)
+            assert row["id"] == clip.split(".")[0] and row["zh"] and row["ja"]
+            headers, body = request("/voices/" + clip)
+            assert headers["Content-Type"] == "audio/mpeg" and len(body) > 3000
+            assert hashlib.sha256(body).hexdigest()[:12] == clip.split("=")[1]
+            assert body == (ROOT / "web/voices" / (row["id"] + ".mp3")).read_bytes()
+            size += len(body)
+        for ref in ("index.json", "home-ja.jsonl", "model.safetensors", "B0000.mp3"):
+            request("/voices/" + ref,404)
+        print(f"Verified 303 home clips including 12 birthday greetings ({size:,} bytes).",flush=True)
     if source.has_expressions:
         assert request("/expressions.mjs")[1]
         with zipfile.ZipFile(path) as outer:
@@ -165,13 +230,17 @@ if __name__ == "__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--port",type=int)
     p.add_argument("--headers",action="store_true")
+    p.add_argument("--voices",action="store_true",help="compare the current home voice pack with all hosted MP3s")
+    p.add_argument("--campaign",action="store_true",help="verify chapter backgrounds, score and quest reactions")
     p.add_argument("--routes",action="store_true",help="verify all base stories against the expression pack")
     p.add_argument("--archive",type=Path,default=ROOT/"release"/PACKNAME)
     args=p.parse_args()
     if not (args.port or args.headers or args.routes):
         p.error("Select --port, --headers or --routes")
+    if (args.voices or args.campaign) and not args.port:
+        p.error("--voices and --campaign require a running release and --port")
     if args.port:
-        check(args.port,args.archive)
+        check(args.port,args.archive,args.voices,args.campaign)
     if args.headers:
         inspect_formats(args.archive)
     if args.routes:

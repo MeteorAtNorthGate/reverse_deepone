@@ -1,3 +1,5 @@
+import {tune} from './campaign.mjs'
+
 export async function request(url,options){
  const res=await fetch(url,options)
  const data=await res.json()
@@ -37,18 +39,88 @@ export function download(s){
  setTimeout(()=>URL.revokeObjectURL(link.href),1500)
 }
 
-export function audioPlayer(music){
- const track=new Audio(), voice=new Audio()
- track.loop=true
- track.preload='none'
- if(music) track.src='/media/'+music
- let audio, preview=false, resumeVoice=false
+export function audioPlayer(music,scores=[],pitch){
+ const voice=new Audio(), glass=new Audio()
+ const home=music?'/media/'+music:''
+ const path=key=>scores.includes(key)?'/score/'+key+'.mp3':home
+ const createTrack=src=>{
+   const item=new Audio()
+   item.loop=true
+   item.preload='none'
+   if(src)item.src=src
+   return item
+ }
+ let track=createTrack(home), source=home, previous
+ if(scores.includes('fracture'))glass.src=path('fracture')
+ let audio, preview=false, resumeVoice=false, lowered=false, fade, outro
+ const level=settings=>settings.music/100*(lowered ? .35 : 1)
+ function ramp(item,to,duration,done){
+   const from=item.volume
+   if(item.paused||from===to){item.volume=to;done?.();return}
+   const start=performance.now()
+   function step(now){
+     const t=Math.max(0,Math.min(1,(now-start)/duration))
+     item.volume=from+(to-from)*t
+     if(t<1)id=requestAnimationFrame(step)
+     else done?.()
+   }
+   let id=requestAnimationFrame(step)
+   return ()=>cancelAnimationFrame(id)
+ }
+ function duck(settings,active){
+   lowered=active
+   fade?.()
+   fade=ramp(track,level(settings),active?90:300)
+ }
+ function endPrevious(){
+   outro?.()
+   if(previous){
+     previous.pause()
+     previous.removeAttribute('src')
+     previous.load()
+     previous=null
+   }
+ }
+ function score(settings,key,restart=false){
+   const wanted=path(key)
+   if(source===wanted&&!restart)return
+   fade?.()
+   endPrevious()
+   previous=track
+   track=createTrack(wanted)
+   source=wanted
+   lowered=false
+   if(!settings.sound||preview||!wanted){
+     endPrevious()
+     return
+   }
+   outro=ramp(previous,0,280,endPrevious)
+   track.volume=0
+   track.play().catch(()=>{})
+   fade=ramp(track,level(settings),420)
+ }
+ function fracture(settings){
+   if(source!==home){
+     fade?.()
+     fade=ramp(track,0,185)
+   }
+   if(!settings.sound||!glass.src||!settings.effects)return
+   glass.volume=settings.effects/100
+   glass.currentTime=0
+   glass.play().catch(()=>{})
+ }
  function update(settings){
-   track.volume=settings.music/100
+   fade?.()
+   track.volume=level(settings)
    voice.volume=settings.voice/100
-   if(settings.sound&&music&&!preview)track.play().catch(()=>{})
-   else track.pause()
-   if(!settings.sound||preview)voice.pause()
+   if(settings.sound&&source&&!preview){
+     if(track.paused)track.play().catch(()=>{})
+   }else track.pause()
+   if(!settings.sound||preview){
+     endPrevious()
+     voice.pause()
+     glass.pause()
+   }
  }
  function cue(settings,kind){
    if(!settings.sound||preview)return
@@ -67,11 +139,20 @@ export function audioPlayer(music){
    tone.start(t)
    tone.stop(t+length)
  }
- function speak(settings,ref,scene=false){
+ function speak(settings,ref,scene=false,reaction=null,sample=null){
    voice.pause()
-   if(settings.sound&&ref&&!preview){
+   if(!settings.sound||preview||!settings.voice)return
+   const cue=!ref&&!scene&&settings.reactions&&reaction
+   if(ref||cue||sample){
      voice.volume=settings.voice/100
-     voice.src=(scene?'/play-media/':'/media/')+ref
+     if(cue||sample){
+       voice.src=sample?'/voices/'+sample.clip:'/reactions/'+cue.clip
+       tune(voice,settings,sample?pitch:undefined)
+     }else{
+       voice.preservesPitch=true
+       voice.defaultPlaybackRate=voice.playbackRate=1
+       voice.src=(scene?'/play-media/':'/media/')+ref
+     }
      voice.play().catch(()=>{})
    }
  }
@@ -82,5 +163,5 @@ export function audioPlayer(music){
    update(settings)
    if(!active&&resumeVoice&&settings.sound)voice.play().catch(()=>{})
  }
- return {update,cue,speak,block,speaking:()=>!voice.paused&&!voice.ended&&!voice.error}
+ return {update,cue,speak,block,duck,score,fracture,speaking:()=>!voice.paused&&!voice.ended&&!voice.error}
 }

@@ -1,0 +1,69 @@
+/* One location across the map, reader and encounter. */
+#game[data-screen=quest][data-chapter]{background-image:var(--chapter-art)}
+#game[data-screen=quest][data-chapter]:before{background:linear-gradient(0deg,#030a1c8f,transparent 57%,#0413297a),linear-gradient(95deg,#0913293b,#04142b21 58%,#050b21d1)}
+#game[data-chapter] .chapter>div{background:linear-gradient(90deg,transparent,#061328d9 20%,#07172add 80%,transparent)}
+#game[data-chapter] .stage{background:linear-gradient(150deg,#122944f7,#06172cf7 60%,#041327f9)}
+#game[data-chapter] .stage>small:first-child{color:var(--accent);letter-spacing:2px}
+#game[data-chapter] .enemyPeek{isolation:isolate;margin:0 -29px;border-block:1px solid #eedbae42}
+#game[data-chapter] .enemyPeek:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#051223c7,#0a142844,#060f25bd),linear-gradient(0deg,#071429c9,transparent 57%),var(--chapter-art) center 45%/cover;z-index:-1}
+#game[data-chapter] .waypoint button.locked:not(.selected){width:54px;height:54px;background:#0b1c34dc;backdrop-filter:blur(3px);border-color:#b4d5e6;color:#d1dfef}
+#game[data-chapter] .waypoint button.locked:not(.selected){margin:7px}
+#game[data-chapter] .route{filter:drop-shadow(0 1px 2px #00152c)}
+.mapfoot{gap:14px}
+.mapfoot button{background-color:#081831da;min-height:43px;padding:0 17px}
+.mapfoot span{padding:8px 13px;background:linear-gradient(90deg,transparent,#041326cd 12%,#041326cd 88%,transparent)}
+.chapterArt,.chapterVeil{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.chapterVeil{background:radial-gradient(ellipse at 50% 38%,transparent 28%,#04112842 83%,#010c1a96)}
+.bg-night .chapterVeil{background:#030b1dc7}
+.place{display:block;font:15px var(--serif);color:var(--accent);margin-top:3px;letter-spacing:4px}
+.meetFoe{font-weight:bold;color:#ffde99;padding:0 15px;border-block:1px solid #f8d29480;background:linear-gradient(90deg,transparent,#aa643755,transparent)}
+.mirrorBreak{position:absolute;inset:0;width:100%;height:100%;z-index:31;pointer-events:auto}
+#game[data-chapter] .arena{background:linear-gradient(#020a1ac9,transparent 42%,#030819b3 81%),radial-gradient(ellipse at 50% 43%,#10183021 20%,#010c22a3 80%),var(--chapter-art) center/cover}
+#game[data-chapter] .arena:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 76% 75%,#8c315645,transparent 39%),radial-gradient(ellipse at 24% 70%,var(--accent),transparent 36%);mix-blend-mode:soft-light;opacity:.64}
+.floorSeal{position:absolute;top:564px;width:600px;height:100px;transform:translate(-50%,-50%);pointer-events:none;opacity:.75;color:var(--accent,#9feaff);border:2px solid currentColor;border-radius:50%;background:radial-gradient(ellipse at center,#040b20bc 14%,#03102675 50%,transparent 68%);box-shadow:0 0 21px -5px currentColor,inset 0 0 21px -5px currentColor}
+.leftSeal{left:25%}
+.rightSeal{left:76%;width:493px;color:#fba47d}
+.floorSeal:before,.floorSeal:after{content:"";position:absolute;inset:10%;border:1px solid currentColor;border-radius:50%;opacity:.68}
+.floorSeal:after{inset:4%;border:5px dotted;opacity:.52;transform:scaleY(.94)}
+#game[data-chapter] .enemyStatus{padding:10px 18px 14px;right:58px;width:442px;top:92px;background:linear-gradient(110deg,#080e21cc,#0d172d99);border-left:2px solid #ffb490;box-shadow:0 2px 15px #03081740;filter:none}
+#game[data-chapter] .enemyStatus p{bottom:12px;right:18px}
+.battleTrack{position:absolute;left:35px;top:86px;display:flex;align-items:center;gap:9px;font:16px var(--ui);z-index:2;padding:6px 34px 6px 14px;background:linear-gradient(90deg,#05152ce8,#05152c99 80%,transparent);color:var(--cream);border-left:2px solid var(--accent)}
+.battleTrack .ic{color:var(--accent)}
+.battle.enter .target img{animation:enemyEntrance .72s cubic-bezier(.22,.87,.34,1) both}
+@keyframes enemyEntrance{from{opacity:.15;transform:translate(144px,-24px) scale(.82);filter:brightness(1.5)}to{transform:none}}
+.atlasDialog{width:1344px;padding:30px 34px 36px}
+.atlasDialog h2{margin-bottom:20px}
+.chapterGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:13px}
+.chapterGrid button{position:relative;height:164px;overflow:hidden;text-align:left;border:1px solid #ada68870;background:#0c2541;isolation:isolate}
+.chapterGrid img,.chapterGrid button:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .5s}
+.chapterGrid button:before{content:"";z-index:-1;background:linear-gradient(#030f2388,transparent 30%,#03102766 50%,#031126ef 86%)}
+.chapterGrid button:hover img{transform:scale(1.06)}
+.chapterGrid button:hover,.chapterGrid button.selected{border-color:var(--gold);box-shadow:0 0 0 2px #ffc86869}
+.chapterGrid small{position:absolute;left:12px;right:10px;top:5px;font:bold 23px var(--latin);display:flex;align-items:center;justify-content:space-between;text-shadow:0 1px 4px #000}
+.chapterGrid i{font:13px var(--latin);background:#02132bab;padding:3px 7px;border-radius:2px}
+.chapterGrid b,.chapterGrid span{position:absolute;bottom:30px;left:13px;font:600 20px var(--serif);letter-spacing:1px;text-shadow:0 1px 5px black}
+.chapterGrid span{bottom:9px;color:#e6d5ac;font:14px var(--ui);letter-spacing:2px}
+.chapterGrid .locate{color:var(--gold);background:radial-gradient(ellipse at top,#254968,#06182b)}
+.chapterGrid .locate .ic{margin:0 0 36px 14px}
+.soundDialog{padding:25px 38px 29px}
+.soundDialog h2{margin-bottom:13px}
+.soundDialog .actions{margin-top:18px}
+.mixer{text-align:left}
+.pitchHead,.pitchRow,.themeChoice,.themeChoice button:first-child{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.pitchHead{min-height:50px;color:var(--gold);border-bottom:1px solid var(--line);margin-bottom:11px;font:21px var(--serif);letter-spacing:2px}
+.pitchRow{min-height:50px}
+.pitchRow input{flex:1;accent-color:var(--gold);cursor:pointer}
+.pitchRow output{min-width:112px;text-align:center;font-size:18px}
+.mixer .minor{min-height:37px;font-size:16px;padding:0 14px}
+.mixer p{font-size:15px;color:var(--mist);margin:5px 0 12px}
+.songGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.themeChoice{background:#01132872;border:1px solid #94badd4d;padding:0 16px}
+.themeChoice:first-child{grid-column:span 2}
+.themeChoice.chosen{border-color:var(--gold);background:#254461bb;box-shadow:inset 3px 0 var(--gold)}
+.themeChoice button:first-child{flex:1;text-align:left;justify-content:flex-start;min-height:68px;font:600 20px var(--serif)}
+.themeChoice button:first-child .ic,.themeChoice.chosen{color:var(--gold)}
+.themeChoice small{display:block;margin-top:3px;color:var(--mist);font:14px var(--ui)}
+.themeChoice .link{font-size:16px}
+@media(prefers-reduced-motion:reduce){
+ .battle.enter .target img,.chapterGrid img{animation:none;transition:none}
+}

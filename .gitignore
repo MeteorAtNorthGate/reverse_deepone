@@ -15,6 +15,9 @@ release/
 release-lean/
 Reverie.assets.*
 preview/
+web/voices/
+web/score/
+web/reactions/
 birthday.txt
 build/
 *.spec

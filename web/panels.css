@@ -147,6 +147,32 @@
 .letter p{white-space:pre-line;max-height:255px;overflow-y:auto;overflow-wrap:anywhere}
 .letter .ic,.letter h3{color:var(--gold)}
 .letter p,.letter h3{margin:18px 0}
+.gift:has(.birthdayVoice){padding:28px 38px}
+.gift:has(.birthdayVoice) h2{margin-bottom:14px}
+.gift:has(.birthdayVoice) .letter p{max-height:194px}
+.gift:has(.birthdayVoice) .actions{margin-top:19px}
+.birthdayVoice{margin:17px 0;text-align:left;padding:12px 18px 14px;background:linear-gradient(110deg,#28537b66,#0b1e3790);border-block:1px solid var(--line);line-height:1.55}
+.birthdayVoice div,.voiceHeading{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;color:var(--gold)}
+.birthdayVoice div b{font:600 20px var(--serif);letter-spacing:2px}
+.birthdayVoice button{display:flex;align-items:center;gap:5px;font-size:16px;color:var(--cream)}
+.voiceDialog{padding:29px 38px 20px}
+.voiceDialog h2{margin-bottom:10px}
+.voiceHeading{font-size:18px;margin-bottom:12px}
+.voiceHeading .minor{font-size:16px;min-height:38px;padding:0 14px}
+.voiceList{max-height:465px;overflow-y:auto;background:#02122266;border-block:1px solid var(--line)}
+.voiceList button{display:grid;grid-template-columns:41px 1fr 28px;align-items:center;width:100%;padding:15px 17px;gap:15px;text-align:left;line-height:1.45}
+.voiceList button+button{border-top:1px solid #b4c9de33}
+.voiceList button:hover{background:#577ea633}
+.voiceList button>b,.voiceList em,.voiceList .ic{color:var(--gold)}
+.voiceList button>b{font:21px var(--latin);border-right:1px solid var(--line)}
+.voiceList button>span{display:grid;gap:9px}
+.voiceList em{font:17px var(--ui)}
+.voiceList small,.voiceCredit{display:block;margin-top:5px;color:var(--mist)}
+.voiceCredit{margin-top:10px;font-size:14px}
+.voiceCredit .link{font-size:15px;margin-left:18px}
+.voiceNotes{text-align:left;font-size:18px;line-height:1.6}
+.voiceNotes p{margin-bottom:14px}
+.voiceNotes small{display:block;color:var(--mist);font-size:15px;user-select:text}
 .gift{width:710px;background:linear-gradient(#02142edf,#031124ed),url(/art/ruins.png) center/cover}
 .wardrobe,.drawn{display:flex;gap:20px;flex-wrap:wrap;justify-content:center}
 .outfit{height:235px;width:215px;overflow:hidden;position:relative;border:1px solid #6589ad77;background:radial-gradient(#2c4c67,#0a1b33)}

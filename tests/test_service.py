@@ -116,12 +116,28 @@ class ServiceTests(unittest.TestCase):
             conn.close()
 
     def test_static_and_story_allowlist(self):
-        for route in ["/","/app.mjs","/api/catalog","/api/story?id=quest/10001/100101001"]:
+        for route in ["/","/app.mjs","/home-voice.mjs","/api/catalog","/api/story?id=quest/10001/100101001"]:
             self.assertEqual(self.request(route)[0],200)
         for route in ["/.env","/.git/config","/../.env","/server.py","/api/story?id=../.env","/media/test"]:
             self.assertEqual(self.request(route)[0],404)
         self.assertEqual(self.request("/api/game",headers={"Host":"elsewhere"})[0],403)
         self.assertEqual(self.request("/api/game",headers={"Origin":"https://example.com"})[0],403)
+
+    def test_home_voice_pack_is_optional_and_private_files_stay_outside_web(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / "voices"
+            folder.mkdir()
+            index = folder / "index.json"
+            for data, expected in [(None,{}), (b'incomplete',{}),
+                                   (b'{"home":{},"birthday":{}}', {"home":{}, "birthday":{}})]:
+                if data:
+                    index.write_bytes(data)
+                with GameServer(0, self.server.library, root / "save", web=root) as server:
+                    self.assertEqual(server.voices, expected)
+                    self.assertNotIn("/voices/index.json", server.files)
+        for route in ("/voices/index.json","/voices/home-ja.jsonl","/voices/../.env"):
+            self.assertEqual(self.request(route)[0],404)
 
     def test_save_conflict_and_previous_snapshot(self):
         h = {"X-Game":"reverie"}

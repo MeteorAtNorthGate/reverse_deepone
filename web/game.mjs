@@ -1,4 +1,5 @@
 // Pure offline rules. All numbers, rewards and chapter labels are local to this adaptation.
+import {basePitch,battleSongs} from './campaign.mjs'
 export const chapters = [
   '深海的访客','白色圣堂','梦中的姐妹','守护之人','原书的术式','失落的期待',
   '境门彼岸','命运的尽头','沉睡的棋子','结晶之心','善意的容器','维纳迪奥',
@@ -40,7 +41,8 @@ export const initial = ()=>({
   stars:[], owned:{1001:1,1002:1,1003:1,1014:1}, team:['1001','1002','1003'],
   cover:'1001', skins:{}, claimed:[], read:[], favorites:[], resume:null,
   scenes:{read:[],favorites:[],resume:null},
-  settings:{sound:false,music:30,effects:40,voice:85,speed:32,delay:2400,motion:true,scale:1,upscale:false,expressions:true}
+  settings:{sound:false,music:30,effects:40,voice:85,speed:32,delay:2400,motion:true,scale:1,upscale:false,expressions:true,
+    pitch:basePitch,reactions:true,battleSong:'auto'}
 })
 const int = (n,min,max)=> Number.isInteger(n)&&n>=min&&n<=max
 const validList = (xs,test)=> Array.isArray(xs)&&new Set(xs).size===xs.length&&xs.every(test)
@@ -73,6 +75,11 @@ export function validate(s, ids, total) {
   check(o&&typeof o.upscale==='boolean')
   if(o.expressions===undefined)o.expressions=true
   check(typeof o.expressions==='boolean')
+  if(o.pitch===undefined)o.pitch=basePitch
+  if(o.reactions===undefined)o.reactions=true
+  if(o.battleSong===undefined)o.battleSong='auto'
+  check(typeof o.pitch==='number'&&int(o.pitch*2,-4,8)&&typeof o.reactions==='boolean')
+  check(typeof o.battleSong==='string'&&(o.battleSong==='auto'||Object.hasOwn(battleSongs,o.battleSong)))
   check(o&&int(o.voice,0,100))
   check(o&&typeof o.sound==='boolean'&&typeof o.motion==='boolean'&&int(o.music,0,100)&&int(o.effects,0,100))
   check(int(o.speed,0,90)&&int(o.delay,800,7000)&&[.9,1,1.15].includes(o.scale))

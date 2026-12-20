@@ -18,6 +18,7 @@ from library import Library, interpret, inside
 from scenes import SceneLibrary
 from superres import Upscaler
 from expressions import Expressions
+from quest_voice import apply_reactions
 
 BUNDLE = Path(__file__).resolve().parent
 APP = Path(sys.executable).parent if getattr(sys, "frozen", False) else BUNDLE
@@ -109,6 +110,27 @@ class GameServer(ThreadingHTTPServer):
         self.files.update({"/media/" + k: v for k, v in library.media.items()})
         self.expressions = Expressions.for_game(library.media,self.resources)
         self.files.update(self.expressions.files)
+        self.voices = {}
+        voice_index = web / "voices/index.json"
+        if voice_index.is_file() and inside(web.resolve(), voice_index):
+            try:
+                self.voices = json.loads(voice_index.read_bytes())
+            except (OSError, ValueError):
+                pass  # Optional home dialogue must not prevent a save from loading.
+        self.main_stories = {key for group in library.chapters.values() for key in group}
+        self.reactions = {}
+        cue_index = web / "reactions/index.json"
+        if cue_index.is_file() and inside(web.resolve(), cue_index):
+            try:
+                bank = json.loads(cue_index.read_bytes())
+                if isinstance(bank, dict) and all(isinstance(v, dict) for v in bank.values()):
+                    self.reactions = bank
+            except (OSError, ValueError):
+                pass
+        self.score = {name[7:-4] for name in self.files
+                      if name.startswith("/score/") and name.endswith(".mp3")}
+        self.backdrops = {name[10:-4] for name in self.files
+                          if name.startswith("/chapters/") and name.endswith(".png")}
         self.catalog = encode(library.cards)
         super().__init__(("127.0.0.1", port), Handler)
         self.host = f"127.0.0.1:{self.server_port}"
@@ -164,7 +186,10 @@ class Handler(BaseHTTPRequestHandler):
         if ref not in scenes.media:
             return self.reply({"error": "not found"}, 404)
         source = scenes.recovery if playback and ref in scenes.recovered else scenes.source
-        size = source.sizes[ref]
+        return self.stream_bytes(ref, source.sizes[ref], lambda start: source.open(ref, start))
+
+    def stream_bytes(self, ref, size, open_at, cache=False):
+        """Stream a selected portion of a scene or a bundled music track."""
         request_range = self.headers.get("Range")
         try:
             start, end = byte_range(request_range, size)
@@ -174,7 +199,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        with source.open(ref, start) as fp:
+        with open_at(start) as fp:
             self.send_response(206 if request_range else 200)
             self.send_header("Content-Type", TYPES[Path(ref).suffix])
             self.send_header("Accept-Ranges", "bytes")
@@ -182,7 +207,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
             remaining = end - start + 1
             self.send_header("Content-Length", str(remaining))
-            self.send_header("Cache-Control", "private, no-store")
+            self.send_header("Cache-Control", "private, max-age=3600" if cache else "private, no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Cross-Origin-Resource-Policy", "same-origin")
             self.end_headers()
@@ -210,6 +235,9 @@ class Handler(BaseHTTPRequestHandler):
             if route == "/api/game":
                 return self.reply({"manifest": lib.manifest(), "letter": self.server.letter,
                                    "expressions": self.server.expressions.index,
+                                   "voices": self.server.voices,
+                                   "score": sorted(self.server.score),
+                                   "backdrops": sorted(self.server.backdrops),
                                    **self.server.saves.load()})
             if route == "/api/catalog":
                 return self.reply(self.server.catalog)
@@ -244,9 +272,18 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(self.server.scenes.read(key, answers))
                 entry = lib.scripts.get(key)
                 if entry:
-                    return self.reply(interpret(entry.read(), answers, lib.media))
+                    result = interpret(entry.read(), answers, lib.media)
+                    if key in self.server.main_stories:
+                        apply_reactions(key, result["frames"], self.server.reactions)
+                    return self.reply(result)
             path = self.server.files.get(route)
             if path:
+                if route.startswith("/score/") and path.suffix == ".mp3":
+                    def open_at(start):
+                        fp = path.open("rb")
+                        fp.seek(start)
+                        return fp
+                    return self.stream_bytes(route, path.stat().st_size, open_at, cache=True)
                 return self.reply(path.read_bytes(), mime=TYPES[path.suffix],
                                   cache=path.suffix in {".png", ".jpg", ".mp3"})
         except (OSError, ValueError, KeyError, zipfile.BadZipFile):
