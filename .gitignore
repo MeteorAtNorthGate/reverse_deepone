@@ -2,3 +2,17 @@
 .env
 .env.*
 !.env.example
+
+# Offline client and local tests
+__pycache__/
+*.py[cod]
+.test/
+local/
+*.log
+inventory/
+Reverie.exe
+release/
+preview/
+birthday.txt
+build/
+*.spec

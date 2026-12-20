@@ -1,0 +1,168 @@
+/* Chapter route */
+#game[data-screen=quest]{background:url(/art/ruins.png) center/cover}
+#game[data-screen=quest]:before{backdrop-filter:none;background:linear-gradient(95deg,#060f29bd,#1e17375e 55%,#09102bd1)}
+.quest{display:flex;gap:16px}
+.map{width:920px;height:568px;position:relative;margin-top:5px}
+.chapter{display:flex;align-items:center;position:absolute;left:0;right:0;top:5px;justify-content:center;gap:25px;text-shadow:0 3px 8px #000}
+.chapter>div{min-width:380px;display:grid;text-align:center;gap:5px;background:linear-gradient(90deg,transparent,#081329b5 20%,#081329b5 80%,transparent);padding:10px 14px}
+.chapter h2{font-size:35px;letter-spacing:5px}
+.chapter small,.stage>small:first-child,.unitInfo>small,.summon article>small{color:var(--gold);letter-spacing:3px;font:17px var(--latin)}
+.route{position:absolute;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 0 4px #051124)}
+.waypoint{position:absolute;translate:-50% -34px;display:grid;justify-items:center;gap:17px}
+.waypoint button{display:grid;place-content:center;font:600 23px var(--latin);width:68px;height:68px;border:1px solid #eac48e;transform:rotate(45deg);background:#0c2b4b;box-shadow:0 4px 12px #030917bc,inset 0 0 0 4px #0c1e35,inset 0 0 0 5px #ccb99698}
+.waypoint button>span{transform:rotate(-45deg)}
+.waypoint button.cleared{color:var(--gold);background:#214365}
+.waypoint button.selected{background:linear-gradient(135deg,#ffe2a9,#ba8652);color:#1a202b;border:2px solid #fff3c3;box-shadow:0 0 26px #ffa74399,0 0 0 5px #051634cc,0 0 0 6px #ffe2ad,inset 0 0 0 4px #886039,inset 0 0 0 6px #ffeabc}
+.waypoint button.locked:not(.selected){background:#10172d;border-color:#8192b2;color:#97a4b7}
+.waypoint button.next:after{content:"";position:absolute;inset:-14px;border:1px solid #ffe0a1;animation:pulse 2.2s ease-in-out infinite}
+@keyframes pulse{50%{scale:1.09;opacity:.3}}
+.waypoint small,.waypoint .stars{font:bold 16px var(--latin);letter-spacing:1px;background:#031127b3;box-shadow:0 0 10px #02091680;padding:3px 8px;color:var(--cream);margin-top:2px}
+.waypoint .stars{font:19px var(--ui);color:#7e8395;margin-top:-1px}
+.mapfoot{position:absolute;bottom:-23px;right:28px;display:flex;gap:24px;align-items:center;font:bold 23px var(--latin);color:var(--gold)}
+.mapfoot span{text-shadow:0 0 5px #000}
+.stage{margin-left:auto;width:413px;padding:30px;display:flex;flex-direction:column;text-align:center;justify-content:space-between}
+.stage h2{margin:8px auto;font-size:29px}
+.enemyPeek{height:188px;position:relative;overflow:hidden;display:grid;place-items:center;background:radial-gradient(closest-side,#6596ad55,transparent)}
+.enemyPeek img{position:absolute;height:98%;top:2px;filter:drop-shadow(0 5px 12px #010b17)}
+.enemyPeek b{align-self:end;position:relative;padding:4px 25px;font:bold 19px var(--serif);letter-spacing:2px;background:linear-gradient(90deg,transparent,#000a21ef 20%,#000a21ef 80%,transparent)}
+.stage p{display:flex;justify-content:space-between;align-items:center;height:53px;border-top:1px solid #9fc9dc40;font-size:18px}
+.stage .labels{font-size:15px;color:var(--mist)}
+.goRow,.actions{display:flex;gap:12px;align-items:center;justify-content:center}
+.goRow{margin:10px 0}
+.goRow button{flex:1;padding:0 12px}
+.stage .goRow button{height:57px}
+/* Collection, formation and summoning */
+.units,.team,.summon{display:flex;align-items:center;justify-content:space-between}
+.unitArt{width:440px;position:relative;height:100%;display:grid;place-items:center}
+.unitArt .astro,.spell .astro{position:absolute;width:540px;color:#d7c5958c;animation:turn linear 180s infinite}
+.unitArt .sprite{width:699px;top:-93px;filter:drop-shadow(4px 8px 13px #0007)}
+.unitInfo{width:368px;min-height:500px;display:grid;align-content:center;justify-items:stretch;gap:18px;padding:26px;text-align:center}
+.unitInfo h2{display:flex;justify-content:center;gap:10px;align-items:center;font-size:29px}
+.unitInfo .attributes{padding:16px 0;display:flex;justify-content:space-around;border-block:1px solid #a79e7d70}
+.attributes span{color:var(--mist);font-size:17px;display:grid;gap:6px}
+.attributes b{color:var(--cream);font:600 23px var(--latin)}
+.unitInfo h3{color:var(--gold);font-size:23px}
+.unitInfo p{font-size:17px;color:#dcefff;min-height:48px}
+.unitInfo .goRow{margin:0}.unitInfo .minor{font-size:17px}
+.unitGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;max-height:593px;overflow:auto;padding:5px}
+.tile{width:116px;display:grid;justify-items:center;align-content:start;height:179px;border:1px solid #a0b5c375;box-shadow:0 2px 10px #05112354;background:linear-gradient(#193655,#061225)}
+.tile>div{position:relative;overflow:hidden;height:111px;width:100%;background:radial-gradient(ellipse at bottom,#395d88,#172b47)}
+.tile .portrait{width:535px;top:47%}
+.tile .element,.ability .element{position:absolute;top:3px;left:3px;width:26px;height:26px;font-size:15px}
+.tile div small,.tile .i-lock{position:absolute;right:0;bottom:0;padding:3px 8px;background:#0b1a33e8;color:var(--gold);font-size:13px}
+.tile .i-lock{padding:2px;right:4px;bottom:4px}
+.tile b{margin:7px 0 4px;font:600 18px var(--serif)}
+.tile>small{color:var(--mist);font-size:14px}
+.unknown .portrait{filter:grayscale(.8) brightness(.64)}
+.unknown b{color:var(--mist)}
+.selected:not(.waypoint button),.tile:hover,.outfit:hover{border-color:var(--gold);box-shadow:0 0 0 2px #f5ce91aa,0 0 18px #e7bc6255}
+.formation{width:865px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin:20px 0;font-size:18px;color:var(--mist)}
+.toolbar h2{color:var(--cream)}
+.toolbar b{color:var(--gold);font:28px var(--latin)}
+.slots{display:flex;gap:21px}
+.slot{width:275px;height:438px;text-align:center;padding:14px 5px}
+.slot>small{font:17px var(--ui);color:var(--gold)}
+.slot div{position:relative;overflow:hidden;width:100%;height:216px;margin:10px auto;background:radial-gradient(#527ca8,#11213d);mask-image:linear-gradient(transparent,black 10%,black 80%,transparent)}
+.slot div .portrait{width:840px;top:43%}
+.slot h3{display:flex;align-items:center;justify-content:center;gap:8px}
+.slot p{font-size:17px;margin:8px;color:var(--mist)}
+.slot b{display:block;margin:10px auto 6px;color:var(--gold)}
+.slot>small:last-child{font-size:15px;color:#cfe6f6}
+.roster{width:424px;max-height:598px}
+.roster .unitGrid{grid-template-columns:repeat(3,1fr);max-height:535px}
+.roster h3{padding:0 5px 15px;font-size:24px}
+#game[data-screen=summon]{background:url(/art/ruins.png) center/cover}
+#game[data-screen=summon]:before{backdrop-filter:none;background:linear-gradient(90deg,#09122c3b,#0e152edb)}
+.spell{width:815px;height:100%;position:relative;display:grid;place-items:center}
+.spell .astro{width:680px;color:#ffecbaaa}
+.spell .sprite{width:716px;top:-56px;animation:hover 5s ease-in-out infinite;filter:drop-shadow(0 0 16px #beeeff66)}
+.spell .sprite:nth-child(2){left:-175px;top:-110px}.spell .sprite:nth-child(3){right:-176px;top:-83px;animation-delay:-3s}
+.spell .sprite:nth-child(4){width:920px;top:-206px;left:-57px;animation-delay:-1s;filter:drop-shadow(2px 4px 18px #0a0529)}
+.summon article{width:475px;min-height:538px;display:grid;gap:19px;align-content:center;padding:35px 39px;text-align:center}
+.summon h2{font-size:43px;letter-spacing:4px}
+.summon p{font-size:18px}
+.summonDesc{font:17px/1.65 var(--ui);color:var(--mist);border-block:1px solid #c1b08677;padding:15px 0}
+.summon .wide{min-height:55px}
+/* Reader index */
+.archive{display:flex;gap:32px}
+.archive aside{width:270px;padding:4px 0;display:flex;flex-direction:column;gap:8px}
+.archive aside>small{color:var(--gold);padding:4px 16px 10px}
+.tab{display:flex;justify-content:space-between;align-items:center;padding:14px 25px;height:59px;border:1px solid #759cbb65;letter-spacing:2px;font:600 21px var(--serif)}
+.tab.on{color:var(--gold);border-color:#ffd287;background:linear-gradient(100deg,#305981,#122442)}
+.tab small{font:17px var(--latin)}
+.archive aside .primary{margin-top:auto}
+.gallery{display:grid;grid-template-columns:464px 1fr;gap:58px}
+.gallery aside{display:grid;grid-template-rows:466px 72px auto;align-items:center;text-align:center}
+.castName{z-index:1;text-shadow:0 2px 6px #040614}
+.castName h2{font-size:28px}
+.castName small,.castTiles small{font:15px var(--latin);color:var(--gold);letter-spacing:2px}
+.castArt{position:relative;display:grid;place-items:center;height:100%}
+.castArt .sprite{width:582px;bottom:-15px;filter:drop-shadow(0 5px 9px #0007)}
+.castArt .astro{position:absolute;width:518px;color:#e3c67b99;animation:turn 150s linear infinite}
+.gallery .search input{flex:1}
+.castTiles{display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:149px;gap:14px;height:496px;padding:10px 0}
+.castTiles .tile{width:100%;height:149px}
+.castTiles .tile>div{height:94px}
+.castTiles .tile b{white-space:nowrap;text-overflow:ellipsis;max-width:138px;overflow:hidden;margin:6px 0 3px}
+.castTiles .tile small{font:14px var(--latin)}
+.archive article{flex:1;min-width:0;padding:18px 28px 10px}
+.search{height:46px;display:flex;align-items:center;gap:16px;margin:0 0 7px}
+.search #search{flex:1}
+.search select{width:211px}
+.search label{font-size:17px;color:var(--mist)}
+.rows{height:473px}
+.storyRow{height:67px;display:flex;align-items:center;border-bottom:1px solid #9bbdd230}
+.storyRow:hover{background:#63b3df0d}
+.rowLink{display:flex;align-items:center;text-align:left;gap:20px;flex:1;min-width:0;padding-left:12px}
+.rowLink>small{font:17px var(--latin);width:130px;color:var(--gold)}
+.rowLink em{display:block;color:#adc1d6;font:14px var(--ui);margin-top:1px}
+.rowLink>span{min-width:0;flex:1}
+.rowLink>span>*{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.rowLink b{font:600 20px var(--serif)}
+.rowLink>span small{color:var(--mist);font-size:14px;margin-top:3px}
+.heart{color:#8eabc5;padding:10px 14px}
+.empty{padding:140px 0;color:var(--mist);text-align:center}
+.pager{display:flex;align-items:center;justify-content:center;gap:28px;font:19px var(--latin);height:46px}
+.pager span{margin-right:auto;color:var(--mist);font:17px var(--ui)}
+/* Dialogs */
+.scrim{position:absolute;inset:0;z-index:10;display:grid;place-items:center;background:#010818bd;animation:enter .2s}
+.dialog{width:610px;max-height:746px;padding:40px;text-align:center;font-size:19px;line-height:1.7}
+.dialog>.square{position:absolute;top:19px;right:19px;width:38px;height:38px}
+.dialog h2{margin:0 0 27px;color:var(--gold);text-align:center;letter-spacing:5px;font-size:32px}
+.dialog h2:before,.dialog h2:after{content:"❖";display:inline-block;font:16px var(--serif);vertical-align:6px;margin:0 18px}
+.dialog>p{padding:5px 12px}
+.actions{margin-top:31px}
+.actions button{min-width:135px}
+.wideDialog{width:865px}
+.tasks>div{display:flex;align-items:center;gap:31px;min-height:72px;border-top:1px solid #effffe2e;padding:7px 15px}
+.tasks>div>span:first-child{text-align:left;flex:1;display:grid;line-height:1.55}
+.tasks small{color:var(--mist)}
+.tasks>div>small,.tasks button{width:102px}
+.guide{text-align:left}
+.guide p+p{margin-top:16px;color:var(--mist)}
+.guide b{color:var(--gold)}
+.letter{color:#ecf8ff}
+.letter p{white-space:pre-line;max-height:255px;overflow-y:auto;overflow-wrap:anywhere}
+.letter .ic,.letter h3{color:var(--gold)}
+.letter p,.letter h3{margin:18px 0}
+.gift{width:710px;background:linear-gradient(#02142edf,#031124ed),url(/art/ruins.png) center/cover}
+.wardrobe,.drawn{display:flex;gap:20px;flex-wrap:wrap;justify-content:center}
+.outfit{height:235px;width:215px;overflow:hidden;position:relative;border:1px solid #6589ad77;background:radial-gradient(#2c4c67,#0a1b33)}
+.outfit img{width:275px;left:50%;translate:-50% 0;bottom:23px}
+.outfit small{position:absolute;bottom:7px;inset-inline:0}
+.drawn>div{animation:arrive .38s both;width:130px}
+.drawn small{color:var(--gold)}
+@keyframes arrive{from{opacity:0;transform:translateY(25px)}}
+.prefs{width:718px}
+.preferences{display:grid;gap:18px}
+.preferences label,.preferences div{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.preferences div{justify-content:center}
+.preferences input[type=range]{width:360px;margin-left:auto;cursor:pointer}
+.preferences output{font:20px var(--latin);width:60px}
+.preferences small{color:var(--mist)}
+.preferences input[type=file]{display:none}
+.log{max-height:516px;overflow-y:auto}
+.log button{width:100%;text-align:left;display:grid;grid-template-columns:180px 1fr;gap:8px;padding:12px 18px;border-top:1px solid #ffffff25;white-space:pre-line}
+.log button:hover{background:#aecff316}
+.log button b{color:var(--gold);font-size:17px}
