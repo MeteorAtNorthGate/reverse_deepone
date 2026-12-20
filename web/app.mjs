@@ -6,6 +6,7 @@ import {esc,btn} from './ui.mjs'
 import {request,writer,download,audioPlayer} from './client.mjs'
 import * as annex from './extras.mjs'
 import {mediaPlayer,cuts} from './player.mjs'
+import {portraitRenderer} from './upscale.mjs'
 
 const $=q=>document.querySelector(q)
 const root=$('#game'), view=$('#view'), modal=$('#modal')
@@ -15,6 +16,11 @@ const ctx={ui}
 const player=mediaPlayer($('#storyMedia'),toast)
 let loadingScenes,loadingFiles
 let s,save,audio,noticeTimer,turnTimer,readTimer,typeTimer,speechTimer,busy=false,typing=false
+const portraits=portraitRenderer(root,ui,()=>{
+ s.settings.upscale=false
+ persist()
+ if(ui.panel!=='settings')toast('Anime4K 暂不可用，已切回普通平滑缩放')
+})
 function fit(){
  const scale=Math.min(innerWidth/1440,innerHeight/810)
  root.style.transform=`translate(-50%,-50%) scale(${scale})`
@@ -47,6 +53,7 @@ async function start(){
  ui.n=latest()
  ui.id=s.cover
  draw()
+ if(s.settings.upscale)portraits.setEnabled(true)
 }
 function latest(){return Math.min(ctx.route.length-1,s.stars.length)}
 function draw(){
@@ -81,6 +88,7 @@ function renderPanel(){
   media.onerror=()=>toast('无法读取此文件，请检查素材包或媒体格式')
  }
  view.inert=!!ui.panel
+ portraits.refresh()
  const log=$('.log')
  if(log)log.scrollTop=log.scrollHeight
 }
@@ -115,6 +123,7 @@ function archive(cat,group='',search=''){
 function updateCast(){
  $('#castList').innerHTML=listCast(ctx)
  $('#castDetail').innerHTML=castDetail(ctx)
+ portraits.refresh()
 }
 function updateList(){
  const results=$('#results')
@@ -360,6 +369,10 @@ async function handle(action){
    if(ui.panel)renderPanel()
    refreshSound()
    break
+  case 'upscale':
+   s.settings.upscale=!s.settings.upscale
+   persist()
+   return portraits.setEnabled(s.settings.upscale)
   case 'motion':s.settings.motion=!s.settings.motion;persist();root.classList.toggle('reduced',!s.settings.motion);renderPanel();break
   case 'font':s.settings.scale=s.settings.scale===1?1.15:s.settings.scale===1.15?.9:1;persist();renderPanel()
    $('.textbox')?.style.setProperty('--scale',s.settings.scale)
@@ -367,7 +380,12 @@ async function handle(action){
    break
   case 'export':download(s);break
   case 'import':$('#file').click();break
-  case 'replaceSave':s=ctx.s=ui.importing;ui.n=latest();ui.id=s.cover;audio.update(s.settings);persist();go('home');toast('存档已恢复');break
+  case 'replaceSave':{
+   const previous=s.settings.upscale
+   s=ctx.s=ui.importing;ui.n=latest();ui.id=s.cover;audio.update(s.settings)
+   if(s.settings.upscale!==previous)portraits.setEnabled(s.settings.upscale)
+   persist();go('home');toast('存档已恢复');break
+  }
   case 'missions':case 'gift':case 'settings':case 'guide':case 'retreat':case 'skip':case 'history':show(a);break
   case 'claim':
    if(G.claim(s,v)){persist();draw();toast('奖励已收下')}break

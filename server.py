@@ -16,6 +16,7 @@ import zipfile
 from assets import Assets, PACKNAME
 from library import Library, interpret, inside
 from scenes import SceneLibrary
+from superres import Upscaler
 
 BUNDLE = Path(__file__).resolve().parent
 APP = Path(sys.executable).parent if getattr(sys, "frozen", False) else BUNDLE
@@ -92,6 +93,7 @@ class GameServer(ThreadingHTTPServer):
 
     def __init__(self, port, library, directory, web=BUNDLE / "web", resources=None):
         self.library = library
+        self.upscaler = Upscaler(library.media)
         self.resources = resources or (library.root if isinstance(library.root, Path) else asset_location())
         self.scene_lock = threading.Lock()
         self._scenes = None
@@ -108,6 +110,10 @@ class GameServer(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", port), Handler)
         self.host = f"127.0.0.1:{self.server_port}"
         self.url = "http://" + self.host
+
+    def server_close(self):
+        super().server_close()
+        self.upscaler.close()
 
     @property
     def scenes(self):
@@ -202,6 +208,14 @@ class Handler(BaseHTTPRequestHandler):
                                    **self.server.saves.load()})
             if route == "/api/catalog":
                 return self.reply(self.server.catalog)
+            if match := re.fullmatch(r"/upscale/([0-9]{6})\.png", route):
+                code = match[1]
+                if code not in self.server.upscaler.files:
+                    return self.reply({"error":"not found"},404)
+                result = self.server.upscaler.picture(code)
+                if result is None:
+                    return self.reply({"error":"Anime4K 未启用或暂时不可用"},503)
+                return self.reply(result,mime="image/png",cache=True)
             if route == "/api/scenes":
                 _ = self.server.scenes
                 return self.reply(self.server.scene_catalog)
@@ -237,15 +251,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed() or self.headers.get("X-Game") != "reverie":
             return self.reply({"error": "local only"}, 403)
-        if self.path != "/api/save":
+        if self.path not in ("/api/save","/api/upscale"):
             return self.reply({"error": "not found"}, 404)
         try:
             size = int(self.headers.get("Content-Length", 0))
-            if not 0 < size <= MAX_SAVE:
+            if not 0 < size <= (128 if self.path=="/api/upscale" else MAX_SAVE):
                 return self.reply({"error": "invalid size"}, 413)
             data = json.loads(self.rfile.read(size))
             if not isinstance(data, dict):
                 raise ValueError()
+            if self.path=="/api/upscale":
+                if type(data.get("enabled")) is not bool:
+                    return self.reply({"error":"Invalid upscale option"},400)
+                return self.reply(self.server.upscaler.configure(data["enabled"]))
             rev = self.server.saves.put(data["revision"], data["state"])
             if rev is None:
                 return self.reply({"error": "另一个窗口已更新存档。请导出当前进度或刷新页面。"}, 409)

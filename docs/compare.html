@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>立绘对照 · 深海回声</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffda9d;--mist:#a9c3dc}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 42% 10%,#112944,#030b17 74%);color:#efefed;font:14px/1.55 "Microsoft YaHei",sans-serif}
+main{width:min(94vw,1640px,max(720px,calc((100svh - 156px)*16/9)));padding-block:20px}
+header,footer,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+header{margin-bottom:14px}
+h1{margin:0;font:600 24px/1.3 "Source Han Serif SC","SimSun",serif;letter-spacing:3px;color:var(--gold)}
+h1 span{display:block;color:var(--mist);font:11px/1.6 Georgia,serif;letter-spacing:4px}
+nav{gap:6px}
+button,a{color:#dae9fd;font:inherit;cursor:pointer}
+button{padding:6px 13px;border:1px solid #749dbe66;background:#071626}
+button[aria-pressed=true],button:hover{border-color:#dfb877aa;background:#273447;color:var(--gold)}
+a{color:var(--gold);text-underline-offset:4px}
+figure{position:relative;isolation:isolate;margin:0;overflow:hidden;aspect-ratio:16/9;background:#050e1c;box-shadow:0 0 0 1px #e3bb816e,0 12px 52px #0005;--pos:43%;--x:42%;--y:30%}
+figure:focus-within{outline:2px solid #a6d5e1;outline-offset:3px}
+figure img,.after,input{position:absolute;inset:0;width:100%;height:100%;margin:0;user-select:none}
+.after{clip-path:inset(0 0 0 var(--pos))}
+.zoom img{transform-origin:var(--x) var(--y);transform:translate(calc(50% - var(--x)),calc(50% - var(--y))) scale(2.65)}
+input{opacity:0;cursor:ew-resize;touch-action:pan-y}
+input,input::-webkit-slider-thumb{-webkit-appearance:none}
+input::-webkit-slider-thumb{width:1px;height:100%}
+.line{position:absolute;top:0;bottom:0;left:var(--pos);width:2px;transform:translateX(-1px);background:var(--gold);box-shadow:0 0 8px #020a12}
+.line:before{content:'‹  ›';display:grid;place-items:center;position:absolute;top:62%;transform:translate(-48%,-50%);width:38px;height:38px;border:1px solid var(--gold);border-radius:50%;background:#071727eb;color:var(--gold);white-space:pre;font:22px Georgia,serif}
+b{position:absolute;top:12px;left:12px;padding:4px 12px;background:#031020de;color:white;border:1px solid #b5c7d477;font-weight:500}
+b+b{left:auto;right:12px;color:var(--gold);border-color:#dfb877aa}
+footer{margin-top:13px;color:var(--mist);font-size:13px}
+#size{font-variant-numeric:tabular-nums}
+@media(max-width:800px){main{width:94vw}h1{font-size:19px}button,b{font-size:12px;padding:4px 8px}footer{gap:6px}}
+</style>
+<main>
+ <header>
+  <h1><span>REVERIE</span>立绘对照</h1>
+  <nav aria-label="选择实机截图">
+   <button data-pair="0" aria-pressed="true">诺恩</button>
+   <button data-pair="1" aria-pressed="false">赤井亚纱花</button>
+   <button id="zoom" aria-pressed="false">放大细节</button>
+  </nav>
+ </header>
+ <figure>
+  <img alt="普通平滑缩放">
+  <div class="after"><img alt="Anime4K 两倍超分"></div>
+  <b>平滑缩放</b><b>Anime4K ×2</b>
+  <div class="line"></div>
+  <input type="range" min="0" max="100" step=".5" value="43" aria-label="平滑缩放所占比例">
+ </figure>
+ <footer>
+  <span>左右拖动画面或用方向键移动分界线</span>
+  <span id="size" aria-live="polite"></span>
+  <a href="../preview/17-upscale-settings.png">查看设置</a>
+ </footer>
+</main>
+<script>
+const pairs=[
+ ['13-norn-normal','14-norn-anime4k','诺恩',42,30],
+ ['15-asaka-normal','16-asaka-anime4k','赤井亚纱花',43,32]
+]
+const stage=document.querySelector('figure'), slider=document.querySelector('input')
+const [before,after]=document.querySelectorAll('img'), zoom=document.querySelector('#zoom')
+const tabs=document.querySelectorAll('[data-pair]'), caption=document.querySelector('#size')
+let current=0
+function split(){
+ stage.style.setProperty('--pos',slider.value+'%')
+ slider.setAttribute('aria-valuetext',slider.value+'%')
+}
+function position(){
+ const [,,,x,y]=pairs[current]
+ stage.style.setProperty('--x',x+'%')
+ stage.style.setProperty('--y',y+'%')
+ slider.value=stage.classList.contains('zoom')?50:x
+ split()
+}
+function select(index){
+ current=index
+ const [normal,upscaled,name]=pairs[index]
+ tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',i===index))
+ before.onload=()=>caption.textContent=`${name} · ${before.naturalWidth} × ${before.naturalHeight} 实机截图`
+ before.src=`../preview/${normal}.png`
+ after.src=`../preview/${upscaled}.png`
+ position()
+}
+before.onerror=after.onerror=()=>caption.textContent='找不到配套截图，请检查 preview 目录。'
+tabs.forEach((tab,i)=>tab.onclick=()=>select(i))
+zoom.onclick=()=>{
+ const enlarged=stage.classList.toggle('zoom')
+ zoom.setAttribute('aria-pressed',enlarged)
+ zoom.textContent=enlarged?'完整画面':'放大细节'
+ position()
+}
+slider.oninput=split
+select(0)
+</script>
+</html>

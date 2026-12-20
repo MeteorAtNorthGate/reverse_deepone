@@ -36,12 +36,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("full", "lean", "code", "plan"), default="full",
                         help="full by default; code refreshes only the EXE, plan writes the optional prune list")
+    parser.add_argument("--stage",action="store_true",
+                        help="with --mode code, write to build/staged without touching a running game")
     args = parser.parse_args()
     output = BUNDLE / "release-lean" if args.mode == "lean" else OUTPUT
+    if args.stage:
+        if args.mode!="code":
+            parser.error("--stage requires --mode code")
+        output = BUILD / "staged"
     if args.mode == "plan":
         build_assets(mode="plan")
         return
     BUILD.mkdir(exist_ok=True)
+    try:
+        from PIL import Image
+    except ImportError:
+        raise SystemExit("Install Pillow before building the Anime4K-enabled executable.")
     lib = Library(ASSETS)
     if not lib.chapters:
         raise SystemExit("Source files missing")
@@ -53,6 +63,8 @@ def main():
     print(f"Verified {len(lib.scripts)} stories and {len(lib.media)} media files.", flush=True)
     data = [bundle, BUNDLE / "web"]
     opts = [arg for p in data for arg in ("--add-data", str(p)+os.pathsep+("web" if p.is_dir() else "."))]
+    for name in ("denoise_l.json","LICENSE-Anime4K.txt"):
+        opts.extend(["--add-data", str(BUNDLE/"superres"/name)+os.pathsep+"superres"])
     health = BUNDLE / "inventory" / "media-health.json"
     if health.is_file():
         opts.extend(["--add-data", str(health)+os.pathsep+"inventory"])
@@ -61,6 +73,7 @@ def main():
             opts.extend(["--add-data", str(recovered)+os.pathsep+"inventory"])
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile",
                     "--name", "Reverie", "--noupx", "--log-level", "WARN",
+                    "--exclude-module", "numpy", "--exclude-module", "tkinter",
                     "--distpath", str(output), "--specpath", str(BUILD),
                     "--workpath", str(BUILD / "work"), *opts, str(BUNDLE / "server.py")],
                    cwd=BUNDLE, env={**os.environ, "PYINSTALLER_CONFIG_DIR":str(BUILD/"cache")},check=True)

@@ -40,7 +40,7 @@ export const btn=(action,body,cls='',title='',disabled=false)=>
 export const square=(act,ic,title,cls='')=>btn(act,icon(ic,27),'square '+cls,title)
 export const num=n=>n.toLocaleString('en-US')
 export const tag=id=>`<span class="element" style="--el:${colors[byId[id].element]}">${elements[byId[id].element]}</span>`
-export const sprite=(art,cls='',style='')=>`<img class="sprite ${cls}" src="/media/character/${art}/adv/image/${art}.png" style="${style}" draggable="false" alt="">`
+export const sprite=(art,cls='',style='')=>`<img class="sprite ${cls}" data-art="${art}" src="/media/character/${art}/adv/image/${art}.png" style="${style}" draggable="false" alt="">`
 export const faces={
   ...Object.fromEntries(Object.values(byId).map(u=>[u.art,u.face])),
   100103:[52,42],100104:[52,42],100105:[55,39],100106:[53,42],100107:[52,42],

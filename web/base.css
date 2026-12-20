@@ -30,7 +30,7 @@ small{font-size:16px;font-weight:400;letter-spacing:.5px}
 .ic{flex:none;display:inline-block;vertical-align:middle;pointer-events:none}
 .i-coin{color:#ffe3a1;fill:#97642b55;filter:drop-shadow(0 0 4px #fca32d88)}
 .i-diamond{color:#9ceaff;fill:#4c70c099;filter:drop-shadow(0 0 5px #74d5ff80)}
-.sprite{position:absolute;pointer-events:none;user-select:none;object-fit:contain}
+.sprite{position:absolute;pointer-events:none;user-select:none;object-fit:contain;image-rendering:auto}
 .portrait{left:50%;top:50%;transform:translate(calc(-1 * var(--fx)),calc(-1 * var(--fy)))}
 .lit{color:#ffda8d!important;text-shadow:0 0 9px #ffcc5399}
 .lit .i-heart{fill:#e89887;color:#ffcab3}

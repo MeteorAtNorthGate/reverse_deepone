@@ -8,8 +8,13 @@ test('old saves migrate and independent bookmarks survive a missing companion pa
  const s=g.initial(),ids=new Set(['main'])
  delete s.scenes
  delete s.settings.voice
+ delete s.settings.upscale
  g.validate(s,ids,170)
  assert.equal(s.settings.voice,85)
+ assert.equal(s.settings.upscale,false)
+ s.settings.upscale=true
+ assert.equal(g.validate(structuredClone(s),ids,170).settings.upscale,true)
+ assert.throws(()=>g.validate({...s,settings:{...s.settings,upscale:'yes'}},ids,170))
  assert.deepEqual(s.scenes,{resume:null,read:[],favorites:[]})
  const id='scene/ja20251102/character/1001/adultr/10010705'
  s.scenes.resume={id,stage:null,at:35,answers:[1]}

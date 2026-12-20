@@ -25,6 +25,7 @@ python -X utf8 server.py --port 8732 --save-dir .test\design
 | 阅读、战斗与弹窗 | `scenes.mjs → story, battle, spell, dialog` | `scenes.css`、`panels.css` 的 `.dialog` |
 | 图标、角色头像中心点与星盘 | `ui.mjs → shapes, faces, astro` | `base.css` 与各自页面 |
 | 存档队列、音乐与操作音效 | `client.mjs` | 音量控制在 `scenes.mjs → settings` |
+| 立绘超分 | `upscale.mjs`、`app.mjs`、`superres/` | `extras.css` 的 `.qualityRow`，`base.css` 的 `.sprite` |
 | 队员表、敌方数值、关卡条件、养成经济 | `game.mjs` | 与 DOM 解耦，可用 Node 单独测试 |
 
 `ui.mjs` 的 `btn(action, body, cssClass, title, disabled)` 生成带 `data-act` 的按钮。`app.mjs` 在文档上统一接收点击，再交给 `handle()`。例如，`go:quest` 进入关卡，`stage:4` 选中 01-05，`storyStage` 打开本篇。换按钮外观或位置时保留它的动作名即可。要改交互顺序，改 `handle()` 里的分支。由脚本、玩家名字或自定义信件生成的 HTML 必须先经过 `esc()` 或用 `textContent` 写入。
@@ -42,6 +43,20 @@ python -X utf8 server.py --port 8732 --save-dir .test\design
 - 普通进度保存在 `s`，扩展进度放在 `s.scenes`。从旧存档恢复时补齐新增字段。书签按行和选项恢复，视频从该行对应的片段开头播放。保存不包含媒体内容。
 - `build.py` 把基础剧本、媒体及目录写入中间 ZIP，逐项回读比对，再与 `web`、Python 服务和恢复片段打包为 EXE。大资源包在旁边按需读取。源码或 EXE 都可以用 `--assets` 指定独立 ZIP 或 `download` 文件夹。`--resources` 指定含基础故事的完整原目录。
 
+## 立绘超分
+
+`settings.upscale` 在新旧存档中默认关闭。关闭时浏览器用 `image-rendering: auto` 显示原 PNG。`web/upscale.mjs` 的 `targets` 指定要替换的大图。切换图片前先在独立的 `Image` 中解码，并核对当前模式、图片编号和节点是否仍然有效。加载期间原图可见。关闭、切换人物和导入存档时，较早的请求不能覆盖新画面。
+
+`POST /api/upscale` 只接受本机同源请求、`X-Game: reverie` 请求头和布尔值 `enabled`。开启时先在常用目录检查 cuDNN 文件版本，不加载第三方 DLL。之后创建 Direct3D 11 硬件设备，编译四个计算着色器并做一次读回自检。需要功能级别 11.0 和 Windows 自带的 `d3dcompiler_47.dll`。cuDNN 检测仅用于提示，未检出时也可正常运行。
+
+`GET /upscale/101403.png` 等请求仅对清单中存在的角色大图生效。Pillow 解码调色板和透明度，GPU 对颜色进行 2 倍超分，透明度按预乘后的双线性覆盖率保留，降低半透明边缘的颜色修正强度。计算任务串行处理，服务端缓存最近生成的 PNG，上限 32 MiB。禁用时释放 GPU 和服务端缓存。原图请求和扩展媒体路径不受影响。
+
+模型是 [Anime4K Upscale + Denoise CNN x2 L](https://github.com/bloc97/Anime4K/blob/master/glsl/Upscale%2BDenoise/Anime4K_Upscale_Denoise_CNN_x2_L.glsl)。`tools/import_anime4k.py` 读取本机 [Magpie](https://github.com/Blinue/Magpie) v0.10.3 附带的参数，不运行 Magpie 或执行外部 HLSL。数值文件与 [许可说明](../superres/LICENSE-Anime4K.txt) 已随程序打包。下面的命令可复核 4,284 个参数，去掉 `--check` 可重新提取。
+
+```powershell
+python -X utf8 tools/import_anime4k.py 'I:\Magpie_v0.10.3' --check
+```
+
 ## 测试与构建
 
 ```powershell
@@ -58,6 +73,9 @@ python -X utf8 tests/preview.py
 | `home`、`quest`、`battle`、`story`、`choice` | 主页、关卡、战斗、剧情与选项布局 |
 | `go:archive,gallery:` | 从回想进入人物图鉴 |
 | `media` | 音频加载、图鉴所有页面的图片解码、音效开关状态 |
+| `hdOff` → `hdOn` → `hdReload` | 诺恩的原图、超分与刷新后的设置。`hdAsakaOff`、`hdAsakaOn` 切换到赤井亚纱花。`hdSettings` 显示开启后的设置 |
+| `hdGallery`、`hdCampaign` | 快速切人、图鉴小头像保持原图、切回平滑缩放、召唤、剧情和战斗中检查实际解码尺寸 |
+| `hdFallback` | 用 `tests/preview.py --no-gpu` 模拟显卡不可用，验证开关回退和原图显示 |
 | `checkpoint` → `reload` | 在锁定关卡中阅读，刷新后续读，不应解锁战斗 |
 | `smoke` | 领取、召唤、强化、编队、收藏、选项、回读、战斗和下一关 |
 | `ending` | 阅读第一篇，选择路线，使用技能并结算 |
@@ -69,7 +87,7 @@ python -X utf8 tests/preview.py
 
 测试素材模式通过 FFmpeg 临时生成两段纯色视频、一条 3 秒测试音，并使用本地房间背景。自动语音测试要求浏览器允许该测试页播放声音。预览服务优先使用已生成的 `build/stories.zip`。
 
-此次使用 Windows、Python 3.12、Node 24 和 PyInstaller 6.6 构建。请先关闭正在运行的旧 EXE。重新打包需有原始素材和 PyInstaller。当前机器已有所需工具。
+此次使用 Windows、Python 3.12、Node 24 和 PyInstaller 6.6 构建。重新打包需原始素材、PyInstaller 和 Pillow。当前机器已有所需工具。覆盖旧版之前先关闭运行中的 EXE。想在游玩时做独立测试，可执行 `python -X utf8 build.py --mode code --stage`，新文件写入 `build/staged/Reverie.exe`，不会覆盖发行程序。
 
 ```powershell
 python -X utf8 build.py --mode plan
@@ -96,8 +114,9 @@ python -X utf8 build.py --mode lean
 ```powershell
 .\Reverie.exe --no-browser --port 18733
 python -X utf8 tests/check_release.py --port 18733 --headers
+python -X utf8 tests/check_upscale.py --port 18733 --all
 ```
 
-检查会核对当前素材版本的篇目、文件清单、异常标记、原件和恢复片段，以及超过 4 GB 偏移的文件分段读取。升级素材库后先核对数量变化再更新相应的测试断言。
+检查会核对当前素材版本的篇目、文件清单、异常标记、原件和恢复片段，以及超过 4 GB 偏移的文件分段读取。最后一条在测试进程中开关超分，逐张对比 148 张原图与输出的尺寸、透明覆盖率，抽查缓存一致性。省略 `--all` 只抽测 4 张。请勿指向正在游玩的服务。升级素材库后先核对数量变化再更新相应的测试断言。
 
 源码测试、截图与构建产物均在项目子目录里。Git 只跟踪代码、文档和原创美术。`.env`、个人书信、存档、用户素材的索引、截图和可执行文件均已排除。

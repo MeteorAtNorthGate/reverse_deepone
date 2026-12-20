@@ -25,7 +25,90 @@ const paths={
 async function steps(){
  const key=location.hash.slice(1)
  await wait(()=>$('.home'),'initial render')
- if(key.startsWith('annex')){
+ if(key.startsWith('hd')){
+  const quality=()=>$('.qualityRow')?.dataset.quality
+  const size=async(selector,width)=>{
+   await wait(()=>$(selector)?.naturalWidth===width,selector+' expected '+width)
+   await $(selector).decode()
+   if($(selector).naturalHeight!==width)throw Error('wrong height')
+  }
+  if(key==='hdReload'){
+    await size('.hero',2400)
+    await click('settings')
+    if(quality()!=='on')throw Error('switch did not persist')
+  }else{
+    if(!$('#game').classList.contains('reduced')){
+      await click('settings')
+      await click('motion')
+      await click('close')
+    }
+    const art=key.startsWith('hdAsaka')?'100102':'101403'
+    for(let i=0;i<4&&$('.hero').dataset.art!==art;i++)await click('partner:1')
+    await wait(()=>$('.hero').dataset.art===art,'test character')
+    const x=$('.hero').getBoundingClientRect()
+    await click('settings')
+    await wait(()=>quality()!=='checking','probe')
+    if(quality()==='on')await click('upscale')
+    await size('.hero',1200)
+    if(!key.endsWith('Off')){
+      await click('upscale')
+      if(key==='hdFallback'){
+        await wait(()=>quality()==='error','fallback')
+        await size('.hero',1200)
+      }else{
+        await wait(()=>quality()==='on','GPU probe')
+        await size('.hero',2400)
+        if(!$('.qualityRow small').textContent.includes('cuDNN'))throw Error('cuDNN status missing')
+      }
+    }
+    if(!['hdSettings','hdFallback'].includes(key))await click('close')
+    const y=$('.hero').getBoundingClientRect()
+    if(Math.abs(x.x-y.x)>.5||Math.abs(x.y-y.y)>.5||x.width!==y.width)throw Error('portrait moved')
+    if(key==='hdGallery'){
+      await click('go:archive')
+      await click('gallery:')
+      await click('portrait:1002')
+      await click('portrait:1003')
+      await size('.castArt .sprite',2400)
+      await size('.castTiles .sprite',1200)
+      await click('settings')
+      await click('upscale')
+      await click('close')
+      await size('.castArt .sprite',1200)
+    }
+    if(key==='hdCampaign'){
+      const group=async(selector,count)=>{
+        await wait(()=>{
+          const images=[...document.querySelectorAll(selector)]
+          return images.length===count&&images.every(img=>img.naturalWidth===2400)
+        },'upscaled group '+selector)
+      }
+      await click('go:units')
+      await size('.unitArt .sprite',2400)
+      await click('go:summon')
+      await group('.spell .sprite',3)
+      await click('go:quest')
+      await click('stage:0')
+      await click('storyStage')
+      await group('.sceneCast .actor',2)
+      await click('settings')
+      await click('upscale')
+      await size('.sceneCast .actor',1200)
+      await click('upscale')
+      await click('close')
+      await group('.sceneCast .actor',2)
+      await click('advance')
+      await group('.sceneCast .actor',2)
+      await click('exitStory')
+      await click('fight')
+      await group('.allies .ally',3)
+      await click('act:attack')
+      await group('.allies .ally',3)
+    }
+  }
+  if($('.prefs')&&$('.prefs .preferences').getBoundingClientRect().bottom>$('.prefs').getBoundingClientRect().bottom-5)
+    throw Error('settings overflow')
+ }else if(key.startsWith('annex')){
   const id='scene/zh/character/1001/adultr/10010705'
   const change=(sel,value,event='change')=>{
     const field=$(sel)

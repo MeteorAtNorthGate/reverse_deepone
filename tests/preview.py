@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 from server import ASSETS, GameServer, Handler
 from library import Library
+from superres import Upscaler
 from media_fixture import populate, pack
 
 
@@ -45,6 +46,10 @@ if __name__ == "__main__":
     if lib.cards is None:
         lib.build_catalog()
     with TemporaryDirectory(dir=ROOT / ".test") as temp, GameServer(18731, lib, Path(temp), resources=ASSETS) as server:
+        if "--no-gpu" in sys.argv:
+            def unavailable():
+                raise OSError("Test adapter unavailable")
+            server.upscaler = Upscaler(lib.media,gpu_factory=unavailable)
         if "--fixtures" in sys.argv:
             root = Path(temp) / "source"
             populate(root, ASSETS)

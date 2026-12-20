@@ -1,4 +1,5 @@
 import {chapterControl} from './player.mjs'
+import {qualitySwitch} from './upscale.mjs'
 import * as G from './game.mjs'
 import {esc,btn,icon,square,stars,reward,tag,sprite,portrait,focus} from './ui.mjs'
 import {tile,categories,categoryOf} from './views.mjs'
@@ -76,7 +77,7 @@ export function story({ui,s,cards}){
  </section>`
 }
 
-function settings(s){
+function settings(s,ui){
  const o=s.settings
  const slider=(key,text,min,max,step)=>`<label>${text}<input type="range" data-option="${key}" min="${min}" max="${max}" step="${step}" value="${o[key]}"><output>${o[key]}</output></label>`
  return `<div class="preferences">
@@ -84,6 +85,7 @@ function settings(s){
  <div>${btn('sound',icon(o.sound?'sound':'mute',22)+(o.sound?' 音效开启':' 已静音'),'minor')}
  ${btn('motion','界面动效　'+(o.motion?'开':'关'),'minor')}
  ${btn('font','文字大小　'+Math.round(o.scale*100)+'%','minor')}</div>
+ ${qualitySwitch(ui.quality)}
  ${slider('music','音乐音量',0,100,1)}${slider('effects','音效音量',0,100,1)}
  ${slider('voice','语音音量',0,100,1)}
  ${slider('speed','逐字间隔 (ms)',0,90,1)}${slider('delay','自动停留 (ms)',800,7000,100)}
@@ -99,7 +101,7 @@ export function dialog(ctx,type) {
  const wrap=(title,content,cls='',closable=true)=>`<div class="scrim"><div class="dialog frame ${cls}" role="dialog" aria-modal="true" aria-label="${title}">
  ${closable?square('close','close','关闭'):''}<h2>${title}</h2>${content}</div></div>`
  switch(type){
-  case 'settings':return wrap('设置',settings(s),'prefs')
+  case 'settings':return wrap('设置',settings(s,ui),'prefs')
   case 'missions':return wrap('观测任务',`<div class="tasks">${G.missions.map(m=>`<div>
   <span><b>${m.name}</b><small>${m.text}</small></span>${reward(m.gold,m.crystals)}
   ${s.claimed.includes(m.id)?'<small>已领取</small>':m.test(s)?ok('claim:'+m.id,'领取'):'<small>未完成</small>'}</div>`).join('')}</div>`,'wideDialog')
