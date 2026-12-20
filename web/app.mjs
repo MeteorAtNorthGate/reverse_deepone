@@ -4,12 +4,16 @@ import {gallery,listCast,castIndex,castDetail,perPage} from './gallery.mjs'
 import {battle,dialog,story} from './scenes.mjs'
 import {esc,btn} from './ui.mjs'
 import {request,writer,download,audioPlayer} from './client.mjs'
+import * as annex from './extras.mjs'
+import {mediaPlayer,cuts} from './player.mjs'
 
 const $=q=>document.querySelector(q)
 const root=$('#game'), view=$('#view'), modal=$('#modal')
 const ui={page:'home',panel:'',banner:0,slot:0,id:'1001',category:'quest',group:'',unread:false,
  search:'',p:0,n:0,reader:null,battle:null,fast:false,autoBattle:false,autoRead:false,hide:false}
 const ctx={ui}
+const player=mediaPlayer($('#storyMedia'),toast)
+let loadingScenes,loadingFiles
 let s,save,audio,noticeTimer,turnTimer,readTimer,typeTimer,speechTimer,busy=false,typing=false
 function fit(){
  const scale=Math.min(innerWidth/1440,innerHeight/810)
@@ -55,18 +59,27 @@ function draw(){
  root.dataset.dialog=ui.panel
  if(ui.page==='story'){
    view.innerHTML=story(ctx)
+   player.sync(ui.reader,s.settings)
    typeLine()
  }else if(ui.page==='battle'){
    view.innerHTML=battle(ctx)
    scheduleTurn()
  }else{
-   view.innerHTML=(ui.page==='gallery'?gallery:views[ui.page])(ctx)+views.chrome(ctx)
+   const render={gallery,extras:annex.extras,files:annex.files}[ui.page]||views[ui.page]
+   view.innerHTML=render(ctx)+views.chrome(ctx)
  }
  renderPanel()
 }
 function renderPanel(){
  root.dataset.dialog=ui.panel
- modal.innerHTML=ui.panel?dialog(ctx,ui.panel):''
+ modal.innerHTML=ui.panel==='asset'?annex.fileViewer(ctx):ui.panel?dialog(ctx,ui.panel):''
+ player.block(!!ui.panel)
+ audio.block(s.settings,ui.panel==='asset')
+ const media=modal.querySelector('audio,video')
+ if(media){
+  media.volume=s.settings.voice/100
+  media.onerror=()=>toast('无法读取此文件，请检查素材包或媒体格式')
+ }
  view.inert=!!ui.panel
  const log=$('.log')
  if(log)log.scrollTop=log.scrollHeight
@@ -80,12 +93,13 @@ function show(type){
 }
 function close(){
  ui.panel=''
+ ui.viewer=null
  renderPanel()
  scheduleTurn()
  scheduleRead()
 }
 function go(page){
- if(ui.page==='story'){audio.speak(s.settings,'');ui.reader=null}
+ if(ui.page==='story'){audio.speak(s.settings,'');ui.reader=null;player.sync(null,s.settings)}
  if(ui.page==='battle'&&page!=='battle')ui.battle=null
  if(ui.page==='home'&&page==='quest')ui.n=latest()
  ui.page=page
@@ -106,10 +120,64 @@ function updateList(){
  const results=$('#results')
  if(results) results.innerHTML=views.archiveList(ctx)
 }
+async function loadScenes(character){
+ ui.loadError=''
+ go('extras')
+ try{
+  if(!ctx.scenes){
+   loadingScenes??=request('/api/scenes').then(data=>annex.registerScenes(ctx,data))
+   await loadingScenes
+  }
+  if(character)Object.assign(ui.extras,{category:'character',p:0,search:character,lang:'all',filter:'all',unread:false,source:null})
+ }catch(e){ui.loadError=e.message;loadingScenes=null}
+ if(ui.page==='extras')draw()
+}
+async function loadFiles(){
+ go('files')
+ try{
+  if(!ctx.assets){
+   loadingFiles??=request('/api/assets').then(data=>annex.registerAssets(ctx,data))
+   await loadingFiles
+  }
+  if(ui.page==='files')draw()
+ }catch(e){loadingFiles=null;if(ui.page==='files')go('extras');throw e}
+}
+function updateAnnex(reset=true){
+ if(reset)ui[ui.page].p=0
+ $('#annexRows').innerHTML=(ui.page==='files'?annex.fileRows:annex.sceneRows)(ctx)
+}
+function fileView(list,index){
+ if(!list[index])return
+ ui.viewer={list,index}
+ show('asset')
+}
+async function locateFile(){
+ const current=ui.viewer
+ const {path}=current.list[current.index]
+ const related=await request('/api/related?'+new URLSearchParams({path}))
+ if(ui.viewer!==current||ui.panel!=='asset')return
+ if(!related.length)return toast('没有直接引用本文件的回想篇目')
+ Object.assign(ui.extras,{category:'all',search:'',lang:'all',filter:'all',unread:false,p:0,
+   source:{path,ids:new Set(related)}})
+ close()
+ go('extras')
+}
+function refreshSound(){
+ const sel=ui.page==='story'?'.reader [data-act="sound"]':'header button[data-act="sound"]'
+ const button=$(sel)
+ if(button){
+  const holder=document.createElement('div')
+  holder.innerHTML=ui.page==='story'?story(ctx):views.chrome(ctx)
+  button.replaceWith(holder.querySelector('[data-act="sound"]'))
+ }
+ player.volumeFor(s.settings)
+}
+const progress=id=>id.startsWith('scene/')?s.scenes:s
 function toggleFavorite(id){
- const at=s.favorites.indexOf(id)
- if(at<0) s.favorites.push(id)
- else s.favorites.splice(at,1)
+ const {favorites}=progress(id)
+ const at=favorites.indexOf(id)
+ if(at<0) favorites.push(id)
+ else favorites.splice(at,1)
  persist()
  if(ui.page==='story')$('.i-heart')?.closest('button').classList.toggle('lit',at<0)
  else draw()
@@ -117,13 +185,19 @@ function toggleFavorite(id){
 }
 
 // The bookmark stores only a script key, explicit choices and a line number.
-async function read(id,stage=null,answers=[],at=0,origin=null){
+async function read(id,stage=null,answers=[],at=0,origin=null,locate=null){
  if(busy||!ctx.cards.has(id))return
  busy=true
  try{
   const data=await request('/api/story?'+new URLSearchParams({id,answers:answers.join(',')}))
   if(!data.frames.length) throw Error('本篇没有可显示的台词')
-  ui.reader={id,stage,origin:origin||(stage===null?'archive':'quest'),...data,
+  if(locate){
+   const line=annex.position(data,locate)
+   if(line>=0){at=line;locate=null}
+   else if(!data.waiting)locate=null
+  }
+  ui.reader={id,stage,origin:origin||(data.assets?'extras':stage===null?'archive':'quest'),...data,
+    cuts:data.assets?cuts(data.frames):[],locate,
     answers:answers.slice(0,data.answered),at:Math.min(at,data.frames.length-1)}
   if(stage!==null)ui.n=stage
   ui.page='story'
@@ -138,7 +212,7 @@ async function read(id,stage=null,answers=[],at=0,origin=null){
 }
 function bookmark(){
  const {id,stage,at,answers}=ui.reader
- s.resume={id,stage,at,answers}
+ progress(id).resume={id,stage,at,answers}
  persist()
 }
 function finishTyping(){
@@ -161,8 +235,8 @@ function fitText(words){
 }
 function typeLine(){
  const r=ui.reader, row=r.frames[r.at]
- audio.speak(s.settings,row.voice)
- if(row.options||s.settings.speed===0||ui.hide){
+ audio.speak(s.settings,row.voice,!!r.assets)
+ if(!row.text||row.options||s.settings.speed===0||ui.hide){
    finishTyping()
    return
  }
@@ -176,8 +250,15 @@ function typeLine(){
 }
 function scheduleRead(){
  clearTimeout(readTimer)
- if(ui.page==='story'&&ui.autoRead&&!ui.panel&&!ui.hide&&!typing&&!ui.reader.frames[ui.reader.at].options){
-   readTimer=setTimeout(advance,s.settings.delay)
+ if(ui.page==='story'&&!ui.panel&&!ui.hide&&!typing&&!ui.reader.frames[ui.reader.at].options){
+   const r=ui.reader,row=r.frames[r.at]
+   const hold=!r.manual&&row.hold&&r.at<r.frames.length-1?Math.max(250,row.hold):0
+   if(!ui.autoRead&&!hold)return
+   const ready=()=>{
+    if(audio.speaking())readTimer=setTimeout(ready,140)
+    else advance()
+   }
+   readTimer=setTimeout(ready,hold||s.settings.delay)
  }
 }
 function advance(){
@@ -188,23 +269,29 @@ function advance(){
  if(r.frames[r.at].options)return
  if(r.at+1===r.frames.length){finishStory(true);return}
  r.at++
+ r.manual=false
  bookmark()
  draw()
 }
 function finishStory(done){
  const r=ui.reader, e=ctx.cards.get(r.id)
- if(done&&!s.read.includes(r.id))s.read.push(r.id)
+ const state=progress(r.id)
+ if(done&&!state.read.includes(r.id))state.read.push(r.id)
  ui.autoRead=false
  audio.speak(s.settings,'')
- if(s.resume?.id===r.id) s.resume=null
- const group=ctx.catalog.filter(a=>views.categoryOf(a)===views.categoryOf(e)&&
-   (['quest','side'].includes(views.categoryOf(a))||a.group===e.group))
- ui.nextId=group[group.indexOf(e)+1]?.id
+ if(state.resume?.id===r.id) state.resume=null
+ if(r.assets)ui.nextId=annex.nextScene(ctx,e)
+ else{
+  const group=ctx.catalog.filter(a=>views.categoryOf(a)===views.categoryOf(e)&&
+    (['quest','side'].includes(views.categoryOf(a))||a.group===e.group))
+  ui.nextId=group[group.indexOf(e)+1]?.id
+ }
  persist()
  show('finished')
 }
 function jump(at){
- ui.reader.at=Math.max(at,0)
+ ui.reader.at=Math.min(ui.reader.frames.length-1,Math.max(at,0))
+ ui.reader.manual=true
  ui.panel=''
  ui.autoRead=false
  bookmark()
@@ -269,15 +356,9 @@ async function handle(action){
   case 'sound':
    s.settings.sound=!s.settings.sound
    audio.update(s.settings);persist()
+   if(r&&s.settings.sound)audio.speak(s.settings,r.frames[r.at].voice,!!r.assets)
    if(ui.panel)renderPanel()
-   if(ui.page!=='story'&&ui.page!=='battle'){
-    const button=$('header button[data-act="sound"]')
-    if(button){
-     const holder=document.createElement('div')
-     holder.innerHTML=views.chrome(ctx)
-     button.replaceWith(holder.querySelector('[data-act="sound"]'))
-    }
-   }
+   refreshSound()
    break
   case 'motion':s.settings.motion=!s.settings.motion;persist();root.classList.toggle('reduced',!s.settings.motion);renderPanel();break
   case 'font':s.settings.scale=s.settings.scale===1?1.15:s.settings.scale===1.15?.9:1;persist();renderPanel()
@@ -336,13 +417,48 @@ async function handle(action){
   case 'portrait':ui.castId=v;updateCast();break
   case 'castPage':ui.castPage+=Number(v);updateCast();break
   case 'archive':archive(v);break
+  case 'extras':return loadScenes()
+  case 'extrasCast':return loadScenes(ui.castId)
+  case 'scope':ui.extras.category=v;ui.extras.p=0;ui.extras.source=null;draw();break
+  case 'files':return loadFiles()
+  case 'fileScope':ui.files.category=v;ui.files.p=0;draw();break
+  case 'clearFiles':ui.files.search='';ui.files.p=0;draw();break
+  case 'more':{
+    const u=ui[ui.page]
+    u.p=v==='first'?0:v==='last'?1e6:u.p+Number(v)
+    updateAnnex(false);break
+  }
+  case 'fileView':fileView(ctx.matching,+v);break
+  case 'locateFile':return locateFile()
+  case 'fileLine':close();jump(+v);break
+  case 'clearSource':ui.extras.source=null;ui.extras.p=0;draw();break
+  case 'toggleOriginal':ui.viewer.original=!ui.viewer.original;renderPanel();break
+  case 'fileStep':fileView(ui.viewer.list,ui.viewer.index+Number(v));break
+  case 'sceneFiles':{
+   const f=r.frames[r.at], ref=f.clips?.[0]||f.still||f.voice
+   fileView(r.assets.map(path=>({path,issue:r.issues?.[path],recovered:r.recovered?.includes(path)})),Math.max(0,r.assets.indexOf(ref)));break
+  }
+  case 'cut':{
+   const at=+v<0?r.cuts.findLast(i=>i<r.at):r.cuts.find(i=>i>r.at)
+   if(at!==undefined)jump(at)
+   break
+  }
+  case 'clipPause':player.toggle();break
+  case 'clipRestart':player.restart();break
+  case 'clipNext':player.next();break
+  case 'replayVoice':
+   if(!s.settings.sound){s.settings.sound=true;audio.update(s.settings);refreshSound();persist()}
+   audio.speak(s.settings,r.frames[r.at].voice,!!r.assets)
+   scheduleRead();break
   case 'page':ui.p=v==='first'?0:v==='last'?1e6:ui.p+Number(v);updateList();break
   case 'fav':toggleFavorite(v);break
   case 'storyStage':case 'replayStory':
    ui.autoRead=false;return read(ctx.route[ui.n],ui.n)
   case 'read':ui.autoRead=false;return read(v)
-  case 'resume':{
-   const {id,stage,answers,at}=s.resume
+  case 'scene':ui.autoRead=false;return read(v,null,[],0,'extras',ui.extras.source?.path)
+  case 'variant':ui.autoRead=false;return read(v,null,r.answers,r.at,'extras')
+  case 'resume':case 'resumeScene':{
+   const {id,stage,answers,at}=a==='resume'?s.resume:s.scenes.resume
    ui.autoRead=false;return read(id,stage,answers,at)
   }
   case 'prev':jump(r.at-1);break
@@ -354,13 +470,13 @@ async function handle(action){
   case 'answer':{
    const f=r.frames[r.at], answers=r.answers.slice(0,f.index)
    answers.push(+v)
-   return read(r.id,r.stage,answers,r.at+1,r.origin)
+   return read(r.id,r.stage,answers,r.at+1,r.origin,r.locate)
   }
   case 'autoRead':
    ui.autoRead=!ui.autoRead
    $('[data-act="autoRead"]').classList.toggle('active',ui.autoRead)
    scheduleRead();break
-  case 'hide':ui.hide=true;$('.reader').classList.add('conceal');clearTimeout(readTimer);break
+  case 'hide':ui.hide=true;finishTyping();$('.reader').classList.add('conceal');clearTimeout(readTimer);break
   case 'exitStory':go(r.origin);break
  }
 }
@@ -376,7 +492,9 @@ document.addEventListener('input',e=>{
  if(t.dataset.option){
   s.settings[t.dataset.option]=+t.value
   t.nextElementSibling.textContent=t.value
-  audio.update(s.settings);persist()
+  audio.update(s.settings);player.volumeFor(s.settings);persist()
+ }else if(t.id==='sceneSearch'||t.id==='fileSearch'){
+  ui[ui.page].search=t.value;updateAnnex()
  }else if(t.id==='castFilter'){
   ui.castFilter=t.value;ui.castPage=0;updateCast()
  }else if(t.id==='search'){
@@ -385,6 +503,15 @@ document.addEventListener('input',e=>{
 })
 document.addEventListener('change',async e=>{
  const t=e.target
+ if(t.id==='sceneLang'||t.id==='sceneFormat'||t.id==='sceneUnread'){
+  if(t.id==='sceneUnread')ui.extras.unread=t.checked
+  else ui.extras[t.id==='sceneLang'?'lang':'filter']=t.value
+  updateAnnex()
+ }
+ if(t.id==='jumpPage'&&t.value){ui[ui.page].p=Math.trunc(+t.value)-1;updateAnnex(false)}
+ if(t.id==='cut')jump(+t.value)
+ if(t.id==='edition')dispatch('variant:'+t.value)
+ if(t.id==='filePick')fileView(ui.viewer.list,+t.value)
  if(t.id==='nickname'){s.name=t.value.trim()||s.name;t.value=s.name;persist()
    const user=$('.user strong');if(user)user.firstChild.textContent=s.name+' '
  }
@@ -407,10 +534,16 @@ document.addEventListener('keydown',e=>{
    if(ui.panel)dispatch('close')
    else if(ui.page==='battle')dispatch('retreat')
    else if(ui.page==='story')dispatch(ui.hide?'advance':'exitStory')
+   else if(ui.page==='extras')dispatch('go:archive')
+   else if(ui.page==='files')dispatch('go:extras')
    else dispatch('back')
    return
  }
- if(ui.panel||e.target.matches('input,select,textarea'))return
+ if(e.target.matches('input,select,textarea,video,audio'))return
+ if(ui.panel==='asset'&&['ArrowLeft','ArrowRight'].includes(e.key)){
+   e.preventDefault();dispatch(e.key==='ArrowLeft'?'fileStep:-1':'fileStep:1')
+ }
+ if(ui.panel)return
  if(ui.page==='story'){
   const key={' ':'advance',Enter:'advance',ArrowRight:'advance',ArrowLeft:'prev',h:ui.hide?'advance':'hide',a:'autoRead'}[e.key]
   if(key&&!(e.target.closest('button')&&['Enter',' '].includes(e.key))){

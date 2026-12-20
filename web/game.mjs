@@ -39,7 +39,8 @@ export const initial = ()=>({
   version:1, name:'观测者', crystals:300, gold:1800, victories:0, draws:0,
   stars:[], owned:{1001:1,1002:1,1003:1,1014:1}, team:['1001','1002','1003'],
   cover:'1001', skins:{}, claimed:[], read:[], favorites:[], resume:null,
-  settings:{sound:false,music:30,effects:40,speed:32,delay:2400,motion:true,scale:1}
+  scenes:{read:[],favorites:[],resume:null},
+  settings:{sound:false,music:30,effects:40,voice:85,speed:32,delay:2400,motion:true,scale:1}
 })
 const int = (n,min,max)=> Number.isInteger(n)&&n>=min&&n<=max
 const validList = (xs,test)=> Array.isArray(xs)&&new Set(xs).size===xs.length&&xs.every(test)
@@ -53,11 +54,22 @@ export function validate(s, ids, total) {
   check(s.skins&&Object.entries(s.skins).every(([id,v])=>isUnit(id)&&byId[id].forms.includes(v)))
   check(Array.isArray(s.stars)&&s.stars.every(n=>int(n,1,3))&&s.stars.length<=total)
   check(validList(s.claimed,id=>id==='gift'||missions.some(m=>m.id===id)))
-  for(const key of ['read','favorites']) check(validList(s[key],id=>ids.has(id)))
+  const main=id=>typeof id==='string'&&!id.startsWith('scene/')&&ids.has(id)
+  for(const key of ['read','favorites']) check(validList(s[key],main))
   const r=s.resume
-  check(r===null||(ids.has(r.id)&&int(r.at,0,10000)&&Array.isArray(r.answers)&&r.answers.length<=128&&
+  check(r===null||(r&&main(r.id)&&int(r.at,0,10000)&&Array.isArray(r.answers)&&r.answers.length<=128&&
     r.answers.every(a=>int(a,1,30))&&(r.stage===null||int(r.stage,0,total-1))))
+  // Keep these bookmarks valid when moving a save between the portable and light builds.
+  if(s.scenes===undefined)s.scenes={read:[],favorites:[],resume:null}
+  const scene=id=>typeof id==='string'&&id.length<130&&/^scene\/(?:zh|ja\d+)\/(?:(?:character|other)\/\d+|cabin|room|tutorial|gacha)\/adult[rw]\/\d+(?:_old)?$/.test(id)
+  check(s.scenes&&typeof s.scenes==='object'&&!Array.isArray(s.scenes))
+  for(const key of ['read','favorites'])check(validList(s.scenes[key],scene))
+  const mark=s.scenes.resume
+  check(mark===null||(mark&&scene(mark.id)&&int(mark.at,0,10000)&&mark.stage===null&&
+    Array.isArray(mark.answers)&&mark.answers.length<=128&&mark.answers.every(a=>int(a,1,30))))
   const o=s.settings
+  if(o&&o.voice===undefined)o.voice=85
+  check(o&&int(o.voice,0,100))
   check(o&&typeof o.sound==='boolean'&&typeof o.motion==='boolean'&&int(o.music,0,100)&&int(o.effects,0,100))
   check(int(o.speed,0,90)&&int(o.delay,800,7000)&&[.9,1,1.15].includes(o.scale))
   return s

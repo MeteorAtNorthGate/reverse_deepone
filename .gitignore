@@ -12,6 +12,8 @@ local/
 inventory/
 Reverie.exe
 release/
+release-lean/
+Reverie.assets.*
 preview/
 birthday.txt
 build/

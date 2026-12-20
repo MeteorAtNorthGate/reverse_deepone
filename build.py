@@ -1,4 +1,5 @@
-"""Build a one-file Windows release from a strict subset of local resources."""
+"""Build the portable Windows executable and optional ZIP64 media archive."""
+import argparse
 from pathlib import Path
 import os
 import subprocess
@@ -6,6 +7,9 @@ import sys
 import zipfile
 
 from library import Library
+from assets import Assets, PACKNAME
+from media_health import inspect
+from pack_assets import build as build_assets
 from server import ASSETS, BUNDLE, encode
 
 BUILD = BUNDLE / "build"
@@ -29,18 +33,35 @@ def pack_resources(library, path):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", choices=("full", "lean", "code", "plan"), default="full",
+                        help="full by default; code refreshes only the EXE, plan writes the optional prune list")
+    args = parser.parse_args()
+    output = BUNDLE / "release-lean" if args.mode == "lean" else OUTPUT
+    if args.mode == "plan":
+        build_assets(mode="plan")
+        return
     BUILD.mkdir(exist_ok=True)
     lib = Library(ASSETS)
     if not lib.chapters:
         raise SystemExit("Source files missing")
+    if args.mode != "code":
+        build_assets(ASSETS, output / PACKNAME, args.mode)
+        inspect(Assets(output / PACKNAME), BUNDLE / "inventory", recover=True)
     bundle = BUILD / "stories.zip"
     pack_resources(lib, bundle)
     print(f"Verified {len(lib.scripts)} stories and {len(lib.media)} media files.", flush=True)
     data = [bundle, BUNDLE / "web"]
     opts = [arg for p in data for arg in ("--add-data", str(p)+os.pathsep+("web" if p.is_dir() else "."))]
+    health = BUNDLE / "inventory" / "media-health.json"
+    if health.is_file():
+        opts.extend(["--add-data", str(health)+os.pathsep+"inventory"])
+        recovered = health.with_name("recovered.zip")
+        if recovered.is_file():
+            opts.extend(["--add-data", str(recovered)+os.pathsep+"inventory"])
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile",
                     "--name", "Reverie", "--noupx", "--log-level", "WARN",
-                    "--distpath", str(OUTPUT), "--specpath", str(BUILD),
+                    "--distpath", str(output), "--specpath", str(BUILD),
                     "--workpath", str(BUILD / "work"), *opts, str(BUNDLE / "server.py")],
                    cwd=BUNDLE, env={**os.environ, "PYINSTALLER_CONFIG_DIR":str(BUILD/"cache")},check=True)
 

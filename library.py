@@ -6,10 +6,11 @@ from dataclasses import dataclass
 from html import unescape
 from pathlib import Path
 import json
+import os
 import re
 import zipfile
 
-# Only these routes feed the reader. Other folders are counted by tools/audit.py.
+# Main-story routes. Versioned scene scripts share interpret() via scenes.py.
 CATEGORIES = {
     "quest": "quest/*/*.txt",
     "event": "event/*/*.txt",
@@ -70,7 +71,7 @@ def art_path(code: str) -> str:
     return f"character/{code}/adv/image/{code}.png"
 
 
-def interpret(script: str, choices=(), media=frozenset()) -> dict:
+def interpret(script: str, choices=(), media=frozenset(), visuals=None) -> dict:
     """Replay from the start, stopping at the first unanswered prompt.
 
     Replaying preserves background, speakers, branch-local variables and actors
@@ -113,6 +114,17 @@ def interpret(script: str, choices=(), media=frozenset()) -> dict:
             continue
         if not active:
             continue
+        if visuals is not None:
+            # A cut can have a timed still without a msg or clickwait. Preserve
+            # it before a following command replaces the visible source.
+            if cmd in ("bg", "bgoff", "movie", "movieoff") and visuals.unseen():
+                frames.append(dict(text="", name="", bg=bg, voice="", cast=[], focus="",
+                                   hold=visuals.hold, **visuals.snapshot()))
+            if cmd == "playvoice" and pending_voice:
+                frames.append(dict(text="", name="", bg=bg, voice=pending_voice,
+                                   cast=[], focus="", **visuals.snapshot()))
+                pending_voice = ""
+            visuals.command(cmd, args)
         if cmd == "val":
             if m := ASSIGN.fullmatch(args):
                 variables[m[1]] = int(m[2])
@@ -124,6 +136,8 @@ def interpret(script: str, choices=(), media=frozenset()) -> dict:
             if type(selected) is not int or selected not in range(1, len(options)+1):
                 selected = 0
             frames.append(dict(options=options, index=number, selected=selected, bg=bg))
+            if visuals is not None:
+                frames[-1].update(visuals.snapshot())
             if not selected:
                 waiting = True
                 break
@@ -145,15 +159,20 @@ def interpret(script: str, choices=(), media=frozenset()) -> dict:
             recent = dict(text=text, name=speaker, bg=bg, voice=pending_voice,
                           cast=[a[0] for a in cast],
                           focus=main[0] if main else "")
+            if visuals is not None:
+                recent.update(visuals.snapshot())
             frames.append(recent)
             pending_voice = ""
         elif cmd == "clickwait":
+            if visuals is not None and (visuals.unseen() or pending_voice):
+                frames.append(dict(text="", name="", bg=bg, voice=pending_voice,
+                                   cast=[], focus="", **visuals.snapshot()))
             recent = None
             pending_voice = ""
         elif cmd == "playvoice":
             ref = args.partition(",")[2].split(",")[0].lstrip("/").removeprefix("download/")
             if VOICE.fullmatch(ref) and ref in media:
-                if recent is not None:
+                if recent is not None and not recent["voice"]:
                     recent["voice"] = ref
                 else:
                     pending_voice = ref
@@ -262,10 +281,19 @@ class Library:
             for ref in AUDIO.findall(text):
                 if VOICE.fullmatch(ref):
                     voices.add(ref)
-        for ref in voices:
-            path = self.root / ref
-            if path.is_file() and inside(self.root, path):
-                self.media[ref] = path
+        # Index the actual directories once. Tens of thousands of unsuccessful
+        # per-line stat calls can otherwise dominate startup on hard disks.
+        for folder in {ref.rpartition("/")[0] for ref in voices}:
+            directory = self.root / folder
+            if not directory.is_dir() or not inside(self.root, directory):
+                continue
+            with os.scandir(directory) as entries:
+                for item in entries:
+                    ref = folder + "/" + item.name
+                    if ref in voices and item.is_file(follow_symlinks=False):
+                        path = Path(item.path)
+                        if inside(self.root, path):
+                            self.media[ref] = path
         self.cards = cards
 
     def manifest(self):

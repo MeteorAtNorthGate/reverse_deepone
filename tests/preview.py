@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 from server import ASSETS, GameServer, Handler
 from library import Library
+from media_fixture import populate, pack
 
 
 class PreviewHandler(Handler):
@@ -39,9 +40,17 @@ class PreviewHandler(Handler):
 
 if __name__ == "__main__":
     (ROOT / ".test").mkdir(exist_ok=True)
-    lib = Library(ASSETS)
-    lib.build_catalog()
-    with TemporaryDirectory(dir=ROOT / ".test") as temp, GameServer(18731, lib, Path(temp)) as server:
+    bundle = ROOT / "build/stories.zip"
+    lib = Library.packed(bundle) if bundle.exists() else Library(ASSETS)
+    if lib.cards is None:
+        lib.build_catalog()
+    with TemporaryDirectory(dir=ROOT / ".test") as temp, GameServer(18731, lib, Path(temp), resources=ASSETS) as server:
+        if "--fixtures" in sys.argv:
+            root = Path(temp) / "source"
+            populate(root, ASSETS)
+            server.resources = pack(root, Path(temp) / "fixture.zip")
+        elif "--packed" in sys.argv:
+            server.resources = ROOT / "release/Reverie.assets.zip"
         server.RequestHandlerClass = PreviewHandler
         server.finished = threading.Event()
         server.files['/steps.mjs'] = Path(__file__).with_name("steps.mjs")

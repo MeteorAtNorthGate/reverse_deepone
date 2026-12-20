@@ -51,6 +51,6 @@ export function gallery(ctx){
  return `<section class="gallery page enter">
  <aside id="castDetail">${castDetail(ctx)}</aside>
  <article><div class="search">${icon('search',25)}<input id="castFilter" placeholder="搜索人物名字或编号" aria-label="搜索人物" value="${esc(ctx.ui.castFilter)}">
- ${btn('go:archive','故事目录　›','minor')}</div>
+ ${btn('extrasCast','成人回想　18+','minor')}${btn('go:archive','故事目录　›','minor')}</div>
  <div id="castList">${list}</div></article></section>`
 }

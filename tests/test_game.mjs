@@ -1,6 +1,41 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import * as g from '../web/game.mjs'
+import {cuts} from '../web/player.mjs'
+import {registerScenes,nextScene} from '../web/extras.mjs'
+
+test('old saves migrate and independent bookmarks survive a missing companion pack',()=>{
+ const s=g.initial(),ids=new Set(['main'])
+ delete s.scenes
+ delete s.settings.voice
+ g.validate(s,ids,170)
+ assert.equal(s.settings.voice,85)
+ assert.deepEqual(s.scenes,{resume:null,read:[],favorites:[]})
+ const id='scene/ja20251102/character/1001/adultr/10010705'
+ s.scenes.resume={id,stage:null,at:35,answers:[1]}
+ s.scenes.read.push('scene/zh/character/1001/adultr/10010705_old')
+ s.scenes.favorites.push('scene/zh/room/adultw/50001')
+ s.resume={id:'main',stage:0,at:10,answers:[]}
+ assert.deepEqual(g.validate(structuredClone(s),ids,170),s)
+ assert.throws(()=>g.validate({...s,scenes:{...s.scenes,read:['scene/../../.env']}},ids,170))
+ assert.throws(()=>g.validate({...s,scenes:{...s.scenes,resume:{...s.scenes.resume,stage:1}}},ids,170))
+ assert.throws(()=>g.validate({...s,read:[id]},new Set(['main',id]),170))
+ assert.throws(()=>g.validate({...s,settings:{...s.settings,voice:101}},ids,170))
+})
+
+test('scene versions group by complete script identity and cuts retain repeated images',()=>{
+ const ctx={s:g.initial(),cast:[],ui:{},cards:new Map()}
+ const cards=['1','1_old','2','1'].map((number,i)=>{
+   const lang=i===3?'ja20251102':'zh'
+   return {id:'scene/'+lang+'/cabin/adultr/'+number,category:'cabin',group:'',kind:'adultr',names:[],number,lang}
+ })
+ registerScenes(ctx,{cards,stats:{}})
+ assert.deepEqual(cards[0].variants,[cards[0].id,cards[1].id,cards[3].id])
+ assert.equal(nextScene(ctx,cards[0]),cards[2].id)
+ assert.equal(nextScene(ctx,cards[1]),null)
+ const a={still:'a',clips:[]},b={still:'a',clips:['movie1','movie2']}
+ assert.deepEqual(cuts([{},a,a,b,b,{},a]),[1,3,6])
+})
 
 test('validation accepts archive bookmarks from locked stages but never unlocks combat',()=>{
  const s=g.initial(), ids=new Set(['id'])

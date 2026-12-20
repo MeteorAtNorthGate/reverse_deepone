@@ -20,6 +20,8 @@ python -X utf8 server.py --port 8732 --save-dir .test\design
 | 关卡与路径 | `views.mjs → quest, spots` | `panels.css` 的 `.map`、`.waypoint`、`.stage` |
 | 编队、角色、召唤 | `views.mjs → team, units, summon, tile` | `panels.css` 的 `.slots`、`.unitInfo`、`.tile`、`.spell` |
 | 回想检索与人物图鉴 | `views.mjs → archive, filtered`、`gallery.mjs` | `panels.css` 的 `.archive`、`.gallery` |
+| 版本、素材检索和文件预览 | `extras.mjs → extras, sceneRows, files, fileViewer` | `extras.css` |
+| 画面、视频连播、定位和音量 | `player.mjs`、`client.mjs → audioPlayer`、`app.mjs → read, scheduleRead` | `extras.css` 的 `#storyMedia`、`.chapterControl` |
 | 阅读、战斗与弹窗 | `scenes.mjs → story, battle, spell, dialog` | `scenes.css`、`panels.css` 的 `.dialog` |
 | 图标、角色头像中心点与星盘 | `ui.mjs → shapes, faces, astro` | `base.css` 与各自页面 |
 | 存档队列、音乐与操作音效 | `client.mjs` | 音量控制在 `scenes.mjs → settings` |
@@ -33,9 +35,12 @@ python -X utf8 server.py --port 8732 --save-dir .test\design
 
 - `library.py` 用 `CATEGORIES` 显式选择脚本，`PORTRAITS` 和 `EXTRA_ART` 控制能加载的角色 PNG。`manifest()` 提供关卡顺序和可用美术。`100110xxx` 系列只进回想。章节标题、每章 10 关和每关对应一篇的排列均是本地设计。
 - `interpret()` 解释 `name`、`msg`、`select`、`if`、`elseif`、`endif`、`val` 等指令，处理常见富文本、立绘槽位、明暗、背景和精确匹配的语音路径。只解释受支持的指令，不执行脚本文本。未回答时停在第一个选项。剧本里有多余或缺失的 `endif`，两个活动还有命名变量组成的嵌套分支。
-- `server.py` 仅绑定 `127.0.0.1`。`GET /api/game` 提供清单与进度，`GET /api/catalog` 提供故事索引，`GET /api/story?id=quest/10001/100101001&answers=2` 返回沿指定路线的帧。`POST /api/save` 使用版本号防止旧窗口覆盖新进度，先写临时文件再替换。媒体只能通过已登记的 `/media/` 路径取得。
-- `audit.py` 只读扫描原包。在 `inventory` 生成 Excel 可读的 UTF-8 CSV 和 JSON 汇总。`files.csv` 中的「仅登记」表示未接入游戏。不会根据文件名相似程度给对白猜配音，也不会改写原始脚本。
-- `build.py` 把入选剧本、媒体和目录打入中间 ZIP，逐项回读比对后再与 `web`、Python 服务打成单文件程序。`release\Reverie.exe` 运行时直接读取包内剧本，无需把几千个脚本解压到工作目录。
+- `server.py` 仅绑定 `127.0.0.1`。`GET /api/game` 提供清单与进度，`GET /api/catalog` 提供基础故事索引，`GET /api/story?id=quest/10001/100101001&answers=2` 返回指定路线。`POST /api/save` 用版本号防止旧窗口覆盖新进度。基础媒体走 `/media/`。
+- `assets.py` 按允许的文件名读取原目录或未压缩的 ZIP64。`scenes.py` 在首次访问时索引扩展回想，用版本、目录、文件名区分同编号脚本。访问 `/api/scenes` 取回想目录，`/api/assets` 取媒体索引和异常状态，`/api/related?path=...` 反查关联篇目。帧中 `still` 记录图片，`clips` 保存按顺序排列的原始文件名，`hold` 记录独立画面的停留毫秒数。多文件指令保留重复的标签，视频最后一段默认循环。
+- `#storyMedia` 独立于每句重绘的阅读器。同段视频翻页时保持播放。浏览器从 `/scene-media/` 取原文件，`/play-media/` 会优先取通过校验的可读片段。两个入口都限制在已登记的媒体路径内，支持 HEAD、完整 GET 和单段 Range 请求。ZIP 中的随机读取按原文件长度截断。
+- `audit.py --verify` 生成只读盘点结果，并沿每个可达选项确认匹配且可用的画面与语音在播放序列中出现。`inventory/scenes.csv` 按篇列出缺失数量，`missing.csv` 汇总扩展回想中原目录没有的路径。只按路径匹配，保留各版本原文。
+- 普通进度保存在 `s`，扩展进度放在 `s.scenes`。从旧存档恢复时补齐新增字段。书签按行和选项恢复，视频从该行对应的片段开头播放。保存不包含媒体内容。
+- `build.py` 把基础剧本、媒体及目录写入中间 ZIP，逐项回读比对，再与 `web`、Python 服务和恢复片段打包为 EXE。大资源包在旁边按需读取。源码或 EXE 都可以用 `--assets` 指定独立 ZIP 或 `download` 文件夹。`--resources` 指定含基础故事的完整原目录。
 
 ## 测试与构建
 
@@ -58,11 +63,41 @@ python -X utf8 tests/preview.py
 | `ending` | 阅读第一篇，选择路线，使用技能并结算 |
 | `terminal` | 阅读以选项结尾的真实篇目，再跳到下一篇 |
 | `retry` | 导入测试用的高关卡低等级存档，战败后再次挑战 |
+| `annexCatalog`、`annexLibrary`、`annexDamage` | 用 `tests/preview.py --packed` 查看全量包的筛选、未引用图片、异常文件与反查 |
+| `annexPlayer` → `annexReload` | 用 `tests/preview.py --fixtures` 检查测试视频连播、静音、版本、收藏、跨页面续读和改选分支 |
+| `annexStill`、`annexFiles`、`annexLinked`、`annexAudio` | 同一测试素材模式，检查静态画面、文件切换、定位与自动等待语音 |
+
+测试素材模式通过 FFmpeg 临时生成两段纯色视频、一条 3 秒测试音，并使用本地房间背景。自动语音测试要求浏览器允许该测试页播放声音。预览服务优先使用已生成的 `build/stories.zip`。
 
 此次使用 Windows、Python 3.12、Node 24 和 PyInstaller 6.6 构建。请先关闭正在运行的旧 EXE。重新打包需有原始素材和 PyInstaller。当前机器已有所需工具。
 
 ```powershell
-python -X utf8 build.py
+python -X utf8 build.py --mode plan
+python -X utf8 build.py --mode full
+python -X utf8 build.py --mode code
+python -X utf8 build.py --mode lean
 ```
+
+这四条命令按需要选一条。默认 `full`，最终复制 `release` 内的 EXE 和同名资源包。
+
+| 模式 | 用途 |
+| --- | --- |
+| `plan` | 扫描脚本引用和基础界面使用的图片、背景及音乐，只生成 `inventory/prune.csv`，不写资源包 |
+| `full` | 保留下载目录的全部 105,270 个文件，包括空标记和未引用媒体。发现未知格式时停止列出样例，以免无声漏包 |
+| `code` | 仅重建 EXE，保留旁边的资源包。改 UI 时用这一项即可 |
+| `lean` | 另写到 `release-lean`，保留全部脚本和直接、间接引用的媒体。当前可省 17,288,351 字节，排除 57 张图片和一个空标记 |
+
+`pack_assets.py` 使用 ZIP64 存储模式，写入临时文件后核对条目、长度、CRC，再改为正式文件名。完整重建时需额外预留约 41 GB 临时空间。可用 `python -X utf8 pack_assets.py verify` 独立复核完整包。
+
+`media_health.py --recover` 读取资源包，查验图片头尾、视频容器和可用的 MP3 长度字段，生成 `inventory/media-health.csv` 和 JSON。若 FFmpeg 或 Python 包 `imageio-ffmpeg` 可用，会对截断文件做数据包复制并解码到空输出校验，结果写入 `inventory/recovered.zip`。只保留原文件能读出的部分。媒体检查无法保证每一帧都无损。全量构建和精简构建已包含这一步。单独重跑后使用 `--mode code` 更新 EXE。
+
+发布前从单独的目录启动两文件版，另开一个控制台回到项目目录执行检查。第二条命令在测试控制台运行。
+
+```powershell
+.\Reverie.exe --no-browser --port 18733
+python -X utf8 tests/check_release.py --port 18733 --headers
+```
+
+检查会核对当前素材版本的篇目、文件清单、异常标记、原件和恢复片段，以及超过 4 GB 偏移的文件分段读取。升级素材库后先核对数量变化再更新相应的测试断言。
 
 源码测试、截图与构建产物均在项目子目录里。Git 只跟踪代码、文档和原创美术。`.env`、个人书信、存档、用户素材的索引、截图和可执行文件均已排除。

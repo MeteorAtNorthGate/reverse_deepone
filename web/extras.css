@@ -1,0 +1,59 @@
+.annexEntry{white-space:nowrap;font-size:17px;padding:0 17px;min-height:42px}
+.archive .search input{min-width:0}
+.annex .search input:not([type=checkbox]){flex:1}
+.annex .search select{width:165px;font-size:18px}
+.annex .search label{white-space:nowrap}
+.annex aside{gap:7px}
+.annex aside>small{padding-block:0 5px}
+.annex .tab{height:49px;font-size:20px}
+.annex aside .minor,.annex aside .primary{min-height:48px;font-size:19px}
+.annex .rowLink{height:100%}
+.annex .rowLink>small{width:158px}
+.annex .rowLink>span{max-width:100%}
+.annex .flags{display:flex;gap:9px;align-items:center}
+.annex .flags em,.annex .loose{padding:4px 9px;font:15px var(--ui);color:#b9d4ea;border:1px solid #8bb8da4a;background:#0b2034a8;border-radius:3px}
+.annex .flags .film,.annex .loose{color:var(--gold);border-color:#bc9d61a3;background:#523d2933}
+.annex .pager input{width:98px;padding:4px 8px;text-align:center;font:18px var(--latin)}
+.annex .pager{gap:23px}
+.filePage aside .tab{height:62px}
+.filePage aside .minor{margin-top:auto}
+.filePage .rowLink>small{width:110px;font-family:var(--ui)}
+.filePage .rowLink b{font:20px var(--ui)}
+.filePage .rowLink>span small{font:15px Consolas,monospace}
+
+#storyMedia{position:absolute;inset:0;pointer-events:none;background:#020610}
+#storyMedia>*{width:100%;height:100%;object-fit:contain}
+.externalStory{background:transparent}
+.externalStory .readControls{gap:11px}
+.externalStory .readControls>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.externalStory .textbox{background:linear-gradient(110deg,#031329ea,#06132bce 50%,#09182ce8);height:216px}
+.externalStory .speaker{max-width:940px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.externalStory.stillOnly .textbox{height:62px;background:#041326b8}
+.stillOnly .speaker,.stillOnly #words{display:none}
+.chapterControl{position:absolute;top:88px;left:38px;min-height:46px;display:flex;align-items:center;gap:18px;padding:5px 14px;
+ background:#061225d9;box-shadow:0 3px 16px #0003;border:1px solid #b1c5d445;border-radius:3px}
+.chapterControl small{color:var(--mist)}
+.chapterControl select{padding:4px 10px;font-size:17px;border-color:transparent;background:#1a3953aa}
+.chapterControl .link{font-size:16px}
+.cutPicker{display:flex;align-items:center;gap:5px}
+.cutPicker button{height:34px}
+.conceal .chapterControl{display:none}
+.externalStory .readBottom small{white-space:nowrap}
+.externalStory .readBottom .i-sound{color:var(--cyan)}
+.assetView{position:absolute;inset:0;z-index:12;background:#010716;display:flex;flex-direction:column}
+.assetBar{display:flex;align-items:center;gap:22px;padding:15px 30px;background:#071932;border-top:1px solid var(--line)}
+.assetBar>span{min-width:0;display:flex;flex:1;flex-direction:column;gap:5px}
+.assetBar small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:17px Consolas,monospace}
+.assetBar b{color:var(--gold);font:18px var(--latin)}
+.assetBar select{max-width:340px;font-size:18px}
+.assetStage{display:grid;place-items:center;flex:1;min-height:0;position:relative}
+.assetStage>img,.assetStage>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.listen{display:grid;justify-items:center;gap:40px;padding:52px;color:var(--gold)}
+.listen b{font:26px var(--ui)}
+.listen audio{width:620px}
+.preferences{gap:14px}
+.sourceFilter{max-width:268px;padding:6px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:4px;border:1px solid var(--line);font:17px var(--ui);color:var(--gold)}
+.annex .flags .warning,.assetBar .damage{color:#ffd8a8}
+.assetBar .minor{padding:0 15px;font-size:18px}
+.assetBar>span small{direction:rtl;text-align:left}
+.assetBar>span small:before{content:"\200e"}

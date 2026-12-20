@@ -1,3 +1,4 @@
+import {chapterControl} from './player.mjs'
 import * as G from './game.mjs'
 import {esc,btn,icon,square,stars,reward,tag,sprite,portrait,focus} from './ui.mjs'
 import {tile,categories,categoryOf} from './views.mjs'
@@ -49,25 +50,28 @@ export function battle({ui,s}) {
 export function story({ui,s,cards}){
  const r=ui.reader, f=r.frames[r.at], e=cards.get(r.id)
  const base=f.options?r.frames.slice(0,r.at).reverse().find(l=>l.text)||f:f
- const fav=s.favorites.includes(r.id)
- const cast=base.cast||[]
- return `<section class="reader ${ui.hide?'conceal':''} bg-${base.bg}">
+ const extra=!!r.assets, fav=(extra?s.scenes:s).favorites.includes(r.id)
+ const cast=extra?[]:base.cast||[]
+ return `<section class="reader ${ui.hide?'conceal':''} ${extra?'externalStory'+(!f.text&&!f.options?' stillOnly':''):'bg-'+base.bg}">
  <div class="sceneCast">${cast.map((art,i)=>sprite(art,'actor '+(base.focus&&base.focus!==art?'dim':''),`left:${50+(i-(cast.length-1)/2)*(cast.length===3?29:38)}%;--fx:${focus(art)[0]}%;--fy:${focus(art)[1]}%`)).join('')}</div>
  ${btn('advance','','surface','下一句')}
  <div class="readControls">
  ${square('exitStory','back','保存并退出')}
- <span>${r.stage!==null?G.designation(r.stage)+'　'+G.stage(r.stage).title:categories[categoryOf(e)]+'　'+esc(r.id.split('/').pop())}</span>
+ <span>${extra?esc(e.title):r.stage!==null?G.designation(r.stage)+'　'+G.stage(r.stage).title:categories[categoryOf(e)]+'　'+esc(r.id.split('/').pop())}</span>
  ${square('fav:'+r.id,'heart',fav?'取消收藏':'收藏',fav?'lit':'')}
+ ${extra?square('sound',s.settings.sound?'sound':'mute',s.settings.sound?'静音':'开启声音'):''}
  ${square('history','history','对话记录')}
  ${square('settings','settings','设置')}
  ${square('hide','eye','隐藏文字')}
  ${btn('autoRead',icon(ui.autoRead?'pause':'play',20)+' 自动','minor '+(ui.autoRead?'active':''))}
  ${btn('skip',icon('skip',21)+' 跳过','minor')}</div>
+ ${extra?chapterControl(r,e,cards):''}
  ${f.options?`<div class="choices">${f.options.map((o,i)=>btn('answer:'+(i+1),esc(o),'choice '+(f.selected===i+1?'active':''))).join('')}</div>`:''}
  <div class="textbox" style="--scale:${s.settings.scale}">
  <b class="speaker">${esc(base.name||'旁白')}</b>
  <p id="words"></p>
  <div class="readBottom">${btn('prev',icon('left',20)+' 上一句','link','上一句',r.at===0)} <small>${r.at+1} / ${r.frames.length}${r.waiting?'+':''}</small>
+ ${f.voice?btn('replayVoice',icon('sound',20)+' 重听','link','重听本句语音'):''}
  ${!f.options?btn('advance',r.at===r.frames.length-1?'本篇结束　◆':'继续　◆','link'):''}</div></div>
  </section>`
 }
@@ -81,6 +85,7 @@ function settings(s){
  ${btn('motion','界面动效　'+(o.motion?'开':'关'),'minor')}
  ${btn('font','文字大小　'+Math.round(o.scale*100)+'%','minor')}</div>
  ${slider('music','音乐音量',0,100,1)}${slider('effects','音效音量',0,100,1)}
+ ${slider('voice','语音音量',0,100,1)}
  ${slider('speed','逐字间隔 (ms)',0,90,1)}${slider('delay','自动停留 (ms)',800,7000,100)}
  <div>${btn('export','导出存档','minor')}${btn('import','导入存档','minor')}<input id="file" type="file" accept=".json" hidden>
  ${btn('close','完成','primary')}</div>
@@ -119,7 +124,7 @@ export function dialog(ctx,type) {
     ${row(btn('quitFight','关卡选择','minor')+btn('replayStory','回顾剧情','minor')+(b.foe.n+1<route.length?ok('nextStage','下一关　›'):ok('go:home','返回主页')))}`:
     `<p>${b.hp?'已到达 20 回合上限。':'小队生命耗尽。'}试试强化队员，或在敌方重击时选择防御。</p>${row(btn('quitFight','关卡选择','minor')+ok('fight','再次挑战'))}`,'',false)
   }
-  case 'history':return wrap('对话记录',`<div class="log">${ui.reader.frames.slice(0,ui.reader.at+1).map((f,i)=>btn('line:'+i,`<b>${esc(f.options?'选择':f.name||'旁白')}</b><span>${esc(f.options?f.options[f.selected-1]||'等待选择':f.text)}</span>`)).join('')}</div>`,'wideDialog')
+  case 'history':return wrap('对话记录',`<div class="log">${ui.reader.frames.slice(0,ui.reader.at+1).map((f,i)=>btn('line:'+i,`<b>${esc(f.options?'选择':f.name||'旁白')}</b><span>${esc(f.options?f.options[f.selected-1]||'等待选择':f.text||'画面')}</span>`)).join('')}</div>`,'wideDialog')
   case 'skip':return wrap('跳过剧情',`<p>跳过本篇？仍可在回想里重新阅读。</p>${row(cancel+ok('skipYes','跳过'))}`)
   case 'finished':return wrap('本篇结束',`<p>${esc(ctx.cards.get(ui.reader.id).title)}</p>
   ${row(btn('exitStory',ui.reader.stage!==null?'关卡选择':'返回回想','minor')+btn('restart','重新阅读','minor')+

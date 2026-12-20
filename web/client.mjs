@@ -42,15 +42,16 @@ export function audioPlayer(music){
  track.loop=true
  track.preload='none'
  if(music) track.src='/media/'+music
- let audio
+ let audio, preview=false, resumeVoice=false
  function update(settings){
    track.volume=settings.music/100
-   voice.volume=settings.effects/100
-   if(settings.sound&&music) track.play().catch(()=>{})
-   else{track.pause();voice.pause()}
+   voice.volume=settings.voice/100
+   if(settings.sound&&music&&!preview)track.play().catch(()=>{})
+   else track.pause()
+   if(!settings.sound||preview)voice.pause()
  }
  function cue(settings,kind){
-   if(!settings.sound)return
+   if(!settings.sound||preview)return
    if(track.paused)update(settings)
    if(!window.AudioContext||settings.effects===0)return
    audio??=new AudioContext()
@@ -66,12 +67,20 @@ export function audioPlayer(music){
    tone.start(t)
    tone.stop(t+length)
  }
- function speak(settings,ref){
+ function speak(settings,ref,scene=false){
    voice.pause()
-   if(settings.sound&&ref){
-     voice.src='/media/'+ref
+   if(settings.sound&&ref&&!preview){
+     voice.volume=settings.voice/100
+     voice.src=(scene?'/play-media/':'/media/')+ref
      voice.play().catch(()=>{})
    }
  }
- return {update,cue,speak}
+ function block(settings,active){
+   if(preview===active)return
+   if(active)resumeVoice=!voice.paused
+   preview=active
+   update(settings)
+   if(!active&&resumeVoice&&settings.sound)voice.play().catch(()=>{})
+ }
+ return {update,cue,speak,block,speaking:()=>!voice.paused&&!voice.ended&&!voice.error}
 }

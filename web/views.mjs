@@ -7,17 +7,17 @@ const sections = [
 ]
 export function chrome({s,ui}) {
  const page=ui.page
- const current=page==='gallery'?['gallery','book','人物图鉴','GALLERY']:sections.find(a=>a[0]===page)
+ const current=page==='extras'?['extras','book','成人回想','18+']:page==='files'?['files','book','素材库','MEDIA  18+']:page==='gallery'?['gallery','book','人物图鉴','GALLERY']:sections.find(a=>a[0]===page)
  return `<header>
  <div class="lefttop">${page==='home'?
   btn('settings',`<span class="rank"><small>RANK</small><b>${G.rank(s)}</b></span><span class="user"><strong>${esc(s.name)} ${icon('edit',17)}</strong><span class="track"><i style="width:${(s.victories%3)*100/3}%"></i></span><small>EXP　${s.victories%3} / 3</small></span>`,'profile','观测者资料与设置'):
-  `${square('back','back','返回主页')}<h1>${current[2]} <small>${current[3]}</small></h1>`}
+  `${page==='extras'?square('go:archive','back','返回回想'):page==='files'?square('go:extras','back','返回成人回想'):square('back','back','返回主页')}<h1>${current[2]} <small>${current[3]}</small></h1>`}
  </div>
  <div class="wallet">${btn('go:units',icon('coin',36)+num(s.gold)+icon('plus',16),'balance','金币 · 用于角色强化')}
  ${btn('go:summon',icon('diamond',37)+num(s.crystals)+icon('plus',16),'balance','星晶 · 用于召唤')}</div>
  <div class="tools">${square('sound',s.settings.sound?'sound':'mute',s.settings.sound?'静音':'开启声音')}
  ${square('full','full','全屏')}${square('settings','settings','设置')}</div>
- </header><nav>${sections.map(([key,ic,cn,en])=>btn('go:'+key,`${icon(ic,42)}<span>${cn}<small>${en}</small></span>`,page===key||(page==='gallery'&&key==='archive')?'active':'')).join('')}</nav>`
+ </header><nav>${sections.map(([key,ic,cn,en])=>btn('go:'+key,`${icon(ic,42)}<span>${cn}<small>${en}</small></span>`,page===key||(['gallery','extras','files'].includes(page)&&key==='archive')?'active':'')).join('')}</nav>`
 }
 function banner({ui}){
  const promos=[
@@ -176,6 +176,6 @@ export function archive(ctx){
  <article class="frame">
  <div class="search">${icon('search',25)}<input id="search" placeholder="搜索编号、人物或首句" aria-label="搜索故事" autocomplete="off" value="${esc(ui.search)}">
  ${groups.length?`<select id="group" aria-label="选择分组"><option value="">全部分组</option>${groups.map(g=>`<option value="${g}" ${g===ui.group?'selected':''}>${G.byId[g]?.name||g}</option>`).join('')}</select>`:''}
- <label><input type="checkbox" id="unread" ${ui.unread?'checked':''}> 仅未读</label></div>
+ <label><input type="checkbox" id="unread" ${ui.unread?'checked':''}> 仅未读</label>${btn('extras','成人回想　18+','minor annexEntry')}</div>
  <div id="results">${archiveList(ctx)}</div></article></section>`
 }

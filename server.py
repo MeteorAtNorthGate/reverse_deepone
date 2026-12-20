@@ -4,14 +4,18 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import sys
 import threading
 from urllib.parse import urlsplit, parse_qs
 import webbrowser
+import zipfile
 
+from assets import Assets, PACKNAME
 from library import Library, interpret, inside
+from scenes import SceneLibrary
 
 BUNDLE = Path(__file__).resolve().parent
 APP = Path(sys.executable).parent if getattr(sys, "frozen", False) else BUNDLE
@@ -19,8 +23,34 @@ SAVE_ROOT = APP.parent if APP.name == "release" and (APP.parent/"server.py").is_
 ASSETS = APP.parent / "resources" / "download"
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
-         ".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".mp3": "audio/mpeg"}
+         ".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".mp3": "audio/mpeg",
+         ".mp4": "video/mp4"}
 MAX_SAVE = 2 * 1024 * 1024
+
+
+def asset_location():
+    for candidate in (APP / PACKNAME, APP / "resources/download",
+                      ASSETS, SAVE_ROOT.parent / "resources/download"):
+        if candidate.exists():
+            return candidate
+    return APP / PACKNAME
+
+
+def byte_range(value, size):
+    """A single inclusive HTTP byte range, including suffix and open-end forms."""
+    if not value:
+        return 0, size - 1
+    match = re.fullmatch(r"bytes=([0-9]{0,20})-([0-9]{0,20})", value.strip())
+    if not match or not any(match.groups()) or not size:
+        raise ValueError("Invalid range")
+    first, last = match.groups()
+    if first:
+        start, end = int(first), min(int(last), size-1) if last else size-1
+    else:
+        start, end = max(0, size-int(last)), size-1
+    if not 0 <= start <= end < size:
+        raise ValueError("Unsatisfiable range")
+    return start, end
 
 
 def encode(obj):
@@ -60,8 +90,11 @@ class GameServer(ThreadingHTTPServer):
     daemon_threads = True
     request_queue_size = 24
 
-    def __init__(self, port, library, directory, web=BUNDLE / "web"):
+    def __init__(self, port, library, directory, web=BUNDLE / "web", resources=None):
         self.library = library
+        self.resources = resources or (library.root if isinstance(library.root, Path) else asset_location())
+        self.scene_lock = threading.Lock()
+        self._scenes = None
         self.saves = Saves(directory)
         self.letter = None
         custom = APP / "birthday.txt"
@@ -75,6 +108,16 @@ class GameServer(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", port), Handler)
         self.host = f"127.0.0.1:{self.server_port}"
         self.url = "http://" + self.host
+
+    @property
+    def scenes(self):
+        # The main campaign can start without waiting for the large optional pack.
+        with self.scene_lock:
+            if self._scenes is None:
+                scenes = SceneLibrary(Assets(self.resources))
+                self.scene_catalog = encode({"cards": scenes.cards, "stats": scenes.stats})
+                self._scenes = scenes
+            return self._scenes
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -95,6 +138,8 @@ class Handler(BaseHTTPRequestHandler):
                          "img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.end_headers()
+        if self.command == "HEAD":
+            return
         try:
             self.wfile.write(data)
         except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError):
@@ -103,6 +148,47 @@ class Handler(BaseHTTPRequestHandler):
     def allowed(self):
         return (self.headers.get("Host") == self.server.host and
                 self.headers.get("Origin", self.server.url) == self.server.url)
+
+    def stream(self, ref, playback=False):
+        scenes = self.server.scenes
+        if ref not in scenes.media:
+            return self.reply({"error": "not found"}, 404)
+        source = scenes.recovery if playback and ref in scenes.recovered else scenes.source
+        size = source.sizes[ref]
+        request_range = self.headers.get("Range")
+        try:
+            start, end = byte_range(request_range, size)
+        except ValueError:
+            self.send_response(416)
+            self.send_header("Content-Range", f"bytes */{size}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        with source.open(ref, start) as fp:
+            self.send_response(206 if request_range else 200)
+            self.send_header("Content-Type", TYPES[Path(ref).suffix])
+            self.send_header("Accept-Ranges", "bytes")
+            if request_range:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            remaining = end - start + 1
+            self.send_header("Content-Length", str(remaining))
+            self.send_header("Cache-Control", "private, no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+            self.end_headers()
+            if self.command != "HEAD":
+                try:
+                    while remaining:
+                        block = fp.read(min(256 * 1024, remaining))
+                        if not block:
+                            break
+                        self.wfile.write(block)
+                        remaining -= len(block)
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                    pass  # Browser scrubbing and switching lines cancel in-flight reads.
+
+    def do_HEAD(self):
+        self.do_GET()
 
     def do_GET(self):
         if not self.allowed():
@@ -116,17 +202,35 @@ class Handler(BaseHTTPRequestHandler):
                                    **self.server.saves.load()})
             if route == "/api/catalog":
                 return self.reply(self.server.catalog)
+            if route == "/api/scenes":
+                _ = self.server.scenes
+                return self.reply(self.server.scene_catalog)
+            if route == "/api/assets":
+                return self.reply(self.server.scenes.listing())
+            if route == "/api/related":
+                ref = parse_qs(url.query, max_num_fields=1).get("path", [""])[0]
+                scenes = self.server.scenes
+                if ref not in scenes.media:
+                    return self.reply({"error": "not found"}, 404)
+                return self.reply([key for key, refs in scenes.by_id.items() if ref in refs])
+            if route.startswith("/scene-media/"):
+                return self.stream(route.removeprefix("/scene-media/"))
+            if route.startswith("/play-media/"):
+                return self.stream(route.removeprefix("/play-media/"), playback=True)
             if route == "/api/story":
                 query = parse_qs(url.query, max_num_fields=3)
-                entry = lib.scripts.get(query.get("id", [""])[0])
+                key = query.get("id", [""])[0]
+                answers = [int(x) for x in query.get("answers", [""])[0].split(",") if x]
+                if key.startswith("scene/") and key in self.server.scenes.scripts:
+                    return self.reply(self.server.scenes.read(key, answers))
+                entry = lib.scripts.get(key)
                 if entry:
-                    answers = [int(x) for x in query.get("answers", [""])[0].split(",") if x]
                     return self.reply(interpret(entry.read(), answers, lib.media))
             path = self.server.files.get(route)
             if path:
                 return self.reply(path.read_bytes(), mime=TYPES[path.suffix],
                                   cache=path.suffix in {".png", ".jpg", ".mp3"})
-        except (OSError, ValueError, KeyError):
+        except (OSError, ValueError, KeyError, zipfile.BadZipFile):
             return self.reply({"error": "无法读取资源或存档，请检查文件。"}, 500)
         self.reply({"error": "not found"}, 404)
 
@@ -157,6 +261,7 @@ def main():
     parser.add_argument("--port", type=int, default=8731)
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--resources", type=Path)
+    parser.add_argument("--assets", type=Path, help="Media pack ZIP or an alternate download folder")
     parser.add_argument("--save-dir", type=Path, default=SAVE_ROOT / "local")
     args = parser.parse_args()
     print("Loading the local story library ...", flush=True)
@@ -170,7 +275,7 @@ def main():
     if lib.cards is None:
         lib.build_catalog()
     try:
-        server = GameServer(args.port, lib, args.save_dir)
+        server = GameServer(args.port, lib, args.save_dir, resources=args.assets or args.resources or asset_location())
     except OSError:
         parser.error(f"Port {args.port} busy. Close the other game window or use --port 0.")
     with server:
