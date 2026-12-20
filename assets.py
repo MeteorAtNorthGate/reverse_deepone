@@ -9,6 +9,7 @@ import struct
 import zipfile
 
 from library import inside, ROOM, MUSIC, VOICE
+from expressions import MEMBER, MAX_BYTES
 
 PACKNAME = "Reverie.assets.zip"
 SCENE = re.compile(r"adv/(text|text---日文\d+)/"
@@ -51,10 +52,17 @@ class Assets:
         self.sizes = {}
         self.offsets = {}
         self.skipped = []
+        self.has_expressions = False
         if self.packed:
             with zipfile.ZipFile(self.root) as z:
                 for entry in z.infolist():
                     ref = entry.filename
+                    if ref==MEMBER:
+                        if (self.has_expressions or entry.compress_type!=zipfile.ZIP_STORED or
+                                entry.file_size>MAX_BYTES or entry.flag_bits&1):
+                            raise ValueError("Invalid expression pack")
+                        self.has_expressions=True
+                        continue  # Internal overlays are outside the original media library.
                     if not supported(ref):
                         self.skipped.append(ref)
                         continue

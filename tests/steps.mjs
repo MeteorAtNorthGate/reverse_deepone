@@ -25,7 +25,127 @@ const paths={
 async function steps(){
  const key=location.hash.slice(1)
  await wait(()=>$('.home'),'initial render')
- if(key.startsWith('hd')){
+ if(key.startsWith('face')){
+  const patch='.heroPlace .facePatch'
+  const moods=()=>[...document.querySelectorAll('.sceneCast .facePatch')].map(el=>el.dataset.mood).join(',')
+  function checkMoods(list){ if(moods()!==list)throw Error('Expected '+list+', found '+moods()) }
+  if(!$(patch))throw Error('Install the test expression set')
+  await click('settings')
+  if($('#game').classList.contains('noExpressions'))await click('expressions')
+  if(!$('#game').classList.contains('reduced'))await click('motion')
+  const speed=$('[data-option="speed"]')
+  speed.value='0'
+  speed.dispatchEvent(new Event('input',{bubbles:true}))
+  if(key==='faceSettings'||key==='faceHd'){
+    await wait(()=>$('.qualityRow')?.dataset.quality!=='checking','probing')
+    if($('.qualityRow').dataset.quality!=='on')await click('upscale')
+    await wait(()=>$('.hero').naturalWidth===2400,'HD home')
+  }
+  if(key!=='faceSettings')await click('close')
+  if(key==='faceInterlude'||key==='faceInterludeAuto'){
+    await click('go:archive')
+    await click('archive:event')
+    const query=$('#search')
+    query.value='20198/1042404'
+    query.dispatchEvent(new Event('input',{bubbles:true}))
+    await click('read:event/20198/1042404')
+    await wait(()=>$('.sceneCast.interlude'),'opening tableau')
+    checkMoods('smile,normal,normal,shy')
+    if(!$('.textbox').hidden)throw Error('Early dialogue')
+    if(key==='faceInterludeAuto'){
+      await click('settings')
+      await delay(1100)
+      checkMoods('smile,normal,normal,shy')
+      await click('close')
+      await wait(()=>moods()==='normal,shy,normal,shy','timed second shot')
+      await click('advance')
+      checkMoods('normal,normal,shy')
+      await wait(()=>!$('.sceneCast.interlude')&&$('#words').textContent,'first line')
+      if(!$('.readBottom small').textContent.startsWith('1 / 45'))throw Error('Changed dialogue indices')
+      await click('advance')
+      await click('prev')
+      if($('.interlude'))throw Error('History replayed the lead-in')
+      await click('exitStory')
+      await click('go:home')
+      await click('resume')
+      await wait(()=>$('#words')?.textContent,'resume at line 1')
+      if($('.interlude'))throw Error('Resuming replayed the lead-in')
+    }else{
+      await click('advance')
+      checkMoods('normal,shy,normal,shy')
+    }
+  }else if(key==='faceHome'||key==='faceTimeout'){
+    const bounds=$('.hero').getBoundingClientRect()
+    await click('talk')
+    if($(patch).dataset.mood!=='smile'||getComputedStyle($(patch)).visibility!=='visible')throw Error('smile missing')
+    if(key==='faceTimeout'){
+      await click('talk')
+      if($(patch).dataset.mood!=='surprise')throw Error('second reaction missing')
+      await wait(()=>$(patch).dataset.mood==='normal','home reaction timeout')
+    }
+    if($('.hero').getBoundingClientRect().x!==bounds.x)throw Error('Home portrait moved')
+  }else if(key.startsWith('faceGallery')||key==='faceHd'){
+    await click('go:archive')
+    await click('gallery:')
+    const role=key.split('-')[1]
+    if(role){
+      const input=$('#castFilter')
+      input.value=role
+      input.dispatchEvent(new Event('input',{bubbles:true}))
+      await click('portrait:'+role)
+    }
+    await click('showFaces')
+    if(key.split('-')[2]){
+      const art=key.split('-')[2]
+      await click('faceArt:'+art)
+      if(![...document.querySelectorAll('.faceGrid img')].every(im=>im.dataset.art===art)
+        ||!$('.faceGrid .facePatch').style.backgroundImage.includes('/faces/'+art+'-'))throw Error('wrong outfit')
+    }
+    const images=[...document.querySelectorAll('.faceGrid img')]
+    if(images.length!==6||document.querySelectorAll('.faceGrid .facePatch:not([data-mood=normal])').length!==5)throw Error('missing faces')
+    if(key==='faceHd')await wait(()=>images.every(im=>im.naturalWidth===2400),'HD samples')
+    await Promise.all(images.map(im=>im.decode()))
+  }else if(key==='faceReload'){
+    await click('resume')
+    await wait(()=>$('.sceneCast'),'resume')
+    checkMoods('sad,normal')
+  }else if(key!=='faceSettings'){
+    await click('go:quest')
+    await click('stage:0')
+    await click('storyStage')
+    await wait(()=>$('.sceneCast'),'entrance')
+    checkMoods('normal,normal')
+    await click('advance')
+    await click('advance')
+    checkMoods('normal,smile')
+    const right=$('.actorPlace:last-child .facePatch')
+    await click('settings')
+    await click('expressions')
+    if(getComputedStyle(right).visibility!=='hidden')throw Error('switch did not hide changes')
+    if(key!=='faceOff')await click('expressions')
+    await click('close')
+    if(key!=='faceOff'&&getComputedStyle(right).visibility!=='visible')throw Error('switch did not restore changes')
+    if(key==='faceBranch'){
+      await click('advance')
+      await click('advance')
+      checkMoods('normal,normal')
+      await click('prev')
+      checkMoods('normal,smile')
+      for(let i=0;i<8&&!$('.choice');i++)await click('advance')
+      checkMoods('surprise,normal')
+      await click('answer:1')
+      await wait(()=>!$('.choice'),'first answer')
+      await click('advance')
+      checkMoods('surprise,smile')
+      await click('history')
+      await click('line:6')
+      await click('answer:2')
+      await wait(()=>!$('.choice'),'new answer')
+      await click('advance')
+      checkMoods('sad,normal')
+    }
+  }
+ }else if(key.startsWith('hd')){
   const quality=()=>$('.qualityRow')?.dataset.quality
   const size=async(selector,width)=>{
    await wait(()=>$(selector)?.naturalWidth===width,selector+' expected '+width)

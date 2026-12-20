@@ -1,4 +1,5 @@
 import * as G from './game.mjs'
+import {hero} from './expressions.mjs'
 import {icon,btn,square,esc,portrait,sprite,tag,stars,num,reward,astro} from './ui.mjs'
 
 const sections = [
@@ -37,7 +38,7 @@ export function home(ctx) {
  const shortcut=(a,i,label,badge)=>btn(a,`<span>${icon(i,31)}</span><b>${label}</b>${badge?'<i class="dot"></i>':''}`,'shortcut')
  return `<section class="home enter">
  <div class="sea"></div><div class="motes">${Array.from({length:28},(_,i)=>`<i style="--x:${(i*37)%100}%;--t:${9+i%6}s;--d:-${i*.79}s"></i>`).join('')}</div>
- ${btn('talk',portrait(s,u.id,'hero'),'partner','与'+u.name+'交谈')}
+ ${btn('talk',hero(G.artOf(s,u.id),ctx.faces),'partner','与'+u.name+'交谈')}
  <div class="shortcuts">
  ${shortcut('missions','tasks','任务',claimable)}
  ${shortcut('gift','gift','礼物',!s.claimed.includes('gift'))}

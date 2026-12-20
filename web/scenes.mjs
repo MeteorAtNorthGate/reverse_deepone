@@ -1,5 +1,6 @@
 import {chapterControl} from './player.mjs'
 import {qualitySwitch} from './upscale.mjs'
+import {actor,preview} from './expressions.mjs'
 import * as G from './game.mjs'
 import {esc,btn,icon,square,stars,reward,tag,sprite,portrait,focus} from './ui.mjs'
 import {tile,categories,categoryOf} from './views.mjs'
@@ -48,27 +49,32 @@ export function battle({ui,s}) {
  </section>`
 }
 
-export function story({ui,s,cards}){
- const r=ui.reader, f=r.frames[r.at], e=cards.get(r.id)
+export function story({ui,s,cards,faces}){
+ const r=ui.reader, shot=r.shots[0], f=shot||r.frames[r.at], e=cards.get(r.id)
  const base=f.options?r.frames.slice(0,r.at).reverse().find(l=>l.text)||f:f
  const extra=!!r.assets, fav=(extra?s.scenes:s).favorites.includes(r.id)
  const cast=extra?[]:base.cast||[]
  return `<section class="reader ${ui.hide?'conceal':''} ${extra?'externalStory'+(!f.text&&!f.options?' stillOnly':''):'bg-'+base.bg}">
- <div class="sceneCast">${cast.map((art,i)=>sprite(art,'actor '+(base.focus&&base.focus!==art?'dim':''),`left:${50+(i-(cast.length-1)/2)*(cast.length===3?29:38)}%;--fx:${focus(art)[0]}%;--fy:${focus(art)[1]}%`)).join('')}</div>
+ <div class="sceneCast${shot?' interlude':''}">${cast.map((art,i)=>{
+    const step=cast.length>3?100/cast.length:cast.length===3?29:38
+    const width=cast.length>3?`width:${Math.round(1280*Math.sqrt(3/cast.length))}px;`:''
+    const style=`${width}left:${50+(i-(cast.length-1)/2)*step}%;--fx:${focus(art)[0]}%;--fy:${focus(art)[1]}%`
+    return actor(art,style,base.focus&&base.focus!==art,faces,base.expressions?.[i])
+  }).join('')}</div>
  ${btn('advance','','surface','下一句')}
  <div class="readControls">
  ${square('exitStory','back','保存并退出')}
  <span>${extra?esc(e.title):r.stage!==null?G.designation(r.stage)+'　'+G.stage(r.stage).title:categories[categoryOf(e)]+'　'+esc(r.id.split('/').pop())}</span>
  ${square('fav:'+r.id,'heart',fav?'取消收藏':'收藏',fav?'lit':'')}
  ${extra?square('sound',s.settings.sound?'sound':'mute',s.settings.sound?'静音':'开启声音'):''}
- ${square('history','history','对话记录')}
+ ${shot?'':square('history','history','对话记录')}
  ${square('settings','settings','设置')}
  ${square('hide','eye','隐藏文字')}
  ${btn('autoRead',icon(ui.autoRead?'pause':'play',20)+' 自动','minor '+(ui.autoRead?'active':''))}
  ${btn('skip',icon('skip',21)+' 跳过','minor')}</div>
  ${extra?chapterControl(r,e,cards):''}
  ${f.options?`<div class="choices">${f.options.map((o,i)=>btn('answer:'+(i+1),esc(o),'choice '+(f.selected===i+1?'active':''))).join('')}</div>`:''}
- <div class="textbox" style="--scale:${s.settings.scale}">
+ <div class="textbox" style="--scale:${s.settings.scale}" ${shot?'hidden':''}>
  <b class="speaker">${esc(base.name||'旁白')}</b>
  <p id="words"></p>
  <div class="readBottom">${btn('prev',icon('left',20)+' 上一句','link','上一句',r.at===0)} <small>${r.at+1} / ${r.frames.length}${r.waiting?'+':''}</small>
@@ -77,13 +83,14 @@ export function story({ui,s,cards}){
  </section>`
 }
 
-function settings(s,ui){
+function settings(s,ui,faces){
  const o=s.settings
  const slider=(key,text,min,max,step)=>`<label>${text}<input type="range" data-option="${key}" min="${min}" max="${max}" step="${step}" value="${o[key]}"><output>${o[key]}</output></label>`
  return `<div class="preferences">
  <label>玩家名字<input id="nickname" maxlength="16" value="${esc(s.name)}"></label>
- <div>${btn('sound',icon(o.sound?'sound':'mute',22)+(o.sound?' 音效开启':' 已静音'),'minor')}
+ <div class="quickPrefs">${btn('sound',icon(o.sound?'sound':'mute',22)+(o.sound?' 音效开启':' 已静音'),'minor')}
  ${btn('motion','界面动效　'+(o.motion?'开':'关'),'minor')}
+ ${faces&&Object.keys(faces).length?btn('expressions','表情差分　'+(o.expressions?'开':'关'),'minor','剧情与主页交谈时变换表情'):''}
  ${btn('font','文字大小　'+Math.round(o.scale*100)+'%','minor')}</div>
  ${qualitySwitch(ui.quality)}
  ${slider('music','音乐音量',0,100,1)}${slider('effects','音效音量',0,100,1)}
@@ -101,7 +108,8 @@ export function dialog(ctx,type) {
  const wrap=(title,content,cls='',closable=true)=>`<div class="scrim"><div class="dialog frame ${cls}" role="dialog" aria-modal="true" aria-label="${title}">
  ${closable?square('close','close','关闭'):''}<h2>${title}</h2>${content}</div></div>`
  switch(type){
-  case 'settings':return wrap('设置',settings(s,ui),'prefs')
+  case 'settings':return wrap('设置',settings(s,ui,ctx.faces),'prefs')
+  case 'showFaces':return wrap('表情一览',preview(ctx),'faceSheet')
   case 'missions':return wrap('观测任务',`<div class="tasks">${G.missions.map(m=>`<div>
   <span><b>${m.name}</b><small>${m.text}</small></span>${reward(m.gold,m.crystals)}
   ${s.claimed.includes(m.id)?'<small>已领取</small>':m.test(s)?ok('claim:'+m.id,'领取'):'<small>未完成</small>'}</div>`).join('')}</div>`,'wideDialog')

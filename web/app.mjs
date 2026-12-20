@@ -7,6 +7,7 @@ import {request,writer,download,audioPlayer} from './client.mjs'
 import * as annex from './extras.mjs'
 import {mediaPlayer,cuts} from './player.mjs'
 import {portraitRenderer} from './upscale.mjs'
+import {face} from './expressions.mjs'
 
 const $=q=>document.querySelector(q)
 const root=$('#game'), view=$('#view'), modal=$('#modal')
@@ -41,6 +42,7 @@ async function start(){
  const [data,catalog]=await Promise.all([request('/api/game'),request('/api/catalog')])
  ctx.catalog=catalog
  ctx.letter=data.letter
+ ctx.faces=data.expressions||{}
  ctx.cast=castIndex(catalog,data.manifest.portraits)
  ctx.route=data.manifest.chapters.flat()
  ctx.cards=new Map(catalog.map(e=>{
@@ -79,6 +81,7 @@ function draw(){
 }
 function renderPanel(){
  root.dataset.dialog=ui.panel
+ root.classList.toggle('noExpressions',!s.settings.expressions)
  modal.innerHTML=ui.panel==='asset'?annex.fileViewer(ctx):ui.panel?dialog(ctx,ui.panel):''
  player.block(!!ui.panel)
  audio.block(s.settings,ui.panel==='asset')
@@ -194,7 +197,7 @@ function toggleFavorite(id){
 }
 
 // The bookmark stores only a script key, explicit choices and a line number.
-async function read(id,stage=null,answers=[],at=0,origin=null,locate=null){
+async function read(id,stage=null,answers=[],at=0,origin=null,locate=null,resuming=false){
  if(busy||!ctx.cards.has(id))return
  busy=true
  try{
@@ -207,6 +210,7 @@ async function read(id,stage=null,answers=[],at=0,origin=null,locate=null){
   }
   ui.reader={id,stage,origin:origin||(data.assets?'extras':stage===null?'archive':'quest'),...data,
     cuts:data.assets?cuts(data.frames):[],locate,
+    shots:resuming?[]:data.frames[at]?.before?.slice()||[],
     answers:answers.slice(0,data.answered),at:Math.min(at,data.frames.length-1)}
   if(stage!==null)ui.n=stage
   ui.page='story'
@@ -228,7 +232,7 @@ function finishTyping(){
  clearInterval(typeTimer)
  typing=false
  const r=ui.reader
- if(!r||!$('#words'))return
+ if(!r||r.shots.length||!$('#words'))return
  const row=r.frames[r.at]
  const words=$('#words')
  words.textContent=row.options?r.frames[r.at-1]?.text||'请选择':row.text
@@ -244,6 +248,11 @@ function fitText(words){
 }
 function typeLine(){
  const r=ui.reader, row=r.frames[r.at]
+ if(r.shots.length){
+   audio.speak(s.settings,'')
+   scheduleRead()
+   return
+ }
  audio.speak(s.settings,row.voice,!!r.assets)
  if(!row.text||row.options||s.settings.speed===0||ui.hide){
    finishTyping()
@@ -259,8 +268,13 @@ function typeLine(){
 }
 function scheduleRead(){
  clearTimeout(readTimer)
- if(ui.page==='story'&&!ui.panel&&!ui.hide&&!typing&&!ui.reader.frames[ui.reader.at].options){
+ if(ui.page==='story'&&!ui.panel&&!ui.hide&&!typing){
    const r=ui.reader,row=r.frames[r.at]
+   if(r.shots.length){
+     readTimer=setTimeout(advance,r.shots[0].hold)
+     return
+   }
+   if(row.options)return
    const hold=!r.manual&&row.hold&&r.at<r.frames.length-1?Math.max(250,row.hold):0
    if(!ui.autoRead&&!hold)return
    const ready=()=>{
@@ -275,9 +289,11 @@ function advance(){
  const r=ui.reader
  if(ui.hide){ui.hide=false;$('.reader').classList.remove('conceal');scheduleRead();return}
  if(typing){finishTyping();return}
+ if(r.shots.length){r.shots.shift();draw();return}
  if(r.frames[r.at].options)return
  if(r.at+1===r.frames.length){finishStory(true);return}
  r.at++
+ r.shots=r.frames[r.at].before?.slice()||[]
  r.manual=false
  bookmark()
  draw()
@@ -300,6 +316,7 @@ function finishStory(done){
 }
 function jump(at){
  ui.reader.at=Math.min(ui.reader.frames.length-1,Math.max(at,0))
+ ui.reader.shots=[]
  ui.reader.manual=true
  ui.panel=''
  ui.autoRead=false
@@ -342,11 +359,18 @@ function partner(step){
 function talk(){
  const lines=['准备好了吗？这次也一起走吧。','听，鲸群正在经过穹顶。','今天的记录，就由我们一起写吧。']
  const bubble=$('.speech')
- bubble.textContent=lines[(ui.chat||0)%lines.length]
+ const n=(ui.chat||0)%lines.length
+ bubble.textContent=lines[n]
  ui.chat=(ui.chat||0)+1
  bubble.hidden=false
  clearTimeout(speechTimer)
- speechTimer=setTimeout(()=>bubble.hidden=true,3000)
+ const layer=$('.heroPlace .facePatch')
+ const art=$('.hero')?.dataset.art
+ if(layer)layer.outerHTML=face(art,ctx.faces,['smile','surprise','shy'][n])
+ speechTimer=setTimeout(()=>{
+  bubble.hidden=true
+  if(bubble.isConnected&&$('.heroPlace .facePatch'))$('.heroPlace .facePatch').outerHTML=face(art,ctx.faces,'normal')
+ },3000)
 }
 
 async function handle(action){
@@ -374,6 +398,9 @@ async function handle(action){
    persist()
    return portraits.setEnabled(s.settings.upscale)
   case 'motion':s.settings.motion=!s.settings.motion;persist();root.classList.toggle('reduced',!s.settings.motion);renderPanel();break
+  case 'expressions':s.settings.expressions=!s.settings.expressions;persist();renderPanel();break
+  case 'showFaces':ui.faceArt='';show(a);break
+  case 'faceArt':ui.faceArt=v;renderPanel();break
   case 'font':s.settings.scale=s.settings.scale===1?1.15:s.settings.scale===1.15?.9:1;persist();renderPanel()
    $('.textbox')?.style.setProperty('--scale',s.settings.scale)
    if($('#words'))fitText($('#words'))
@@ -477,7 +504,7 @@ async function handle(action){
   case 'variant':ui.autoRead=false;return read(v,null,r.answers,r.at,'extras')
   case 'resume':case 'resumeScene':{
    const {id,stage,answers,at}=a==='resume'?s.resume:s.scenes.resume
-   ui.autoRead=false;return read(id,stage,answers,at)
+   ui.autoRead=false;return read(id,stage,answers,at,null,null,true)
   }
   case 'prev':jump(r.at-1);break
   case 'line':jump(+v);break

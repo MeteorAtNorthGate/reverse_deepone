@@ -17,6 +17,7 @@ from assets import Assets, PACKNAME
 from library import Library, interpret, inside
 from scenes import SceneLibrary
 from superres import Upscaler
+from expressions import Expressions
 
 BUNDLE = Path(__file__).resolve().parent
 APP = Path(sys.executable).parent if getattr(sys, "frozen", False) else BUNDLE
@@ -106,6 +107,8 @@ class GameServer(ThreadingHTTPServer):
                       for p in web.rglob("*") if p.is_file() and p.suffix in TYPES
                       and inside(web.resolve(), p)}
         self.files.update({"/media/" + k: v for k, v in library.media.items()})
+        self.expressions = Expressions.for_game(library.media,self.resources)
+        self.files.update(self.expressions.files)
         self.catalog = encode(library.cards)
         super().__init__(("127.0.0.1", port), Handler)
         self.host = f"127.0.0.1:{self.server_port}"
@@ -114,6 +117,7 @@ class GameServer(ThreadingHTTPServer):
     def server_close(self):
         super().server_close()
         self.upscaler.close()
+        self.expressions.close()
 
     @property
     def scenes(self):
@@ -205,6 +209,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if route == "/api/game":
                 return self.reply({"manifest": lib.manifest(), "letter": self.server.letter,
+                                   "expressions": self.server.expressions.index,
                                    **self.server.saves.load()})
             if route == "/api/catalog":
                 return self.reply(self.server.catalog)

@@ -3,15 +3,39 @@ import {test} from 'node:test'
 import * as g from '../web/game.mjs'
 import {cuts} from '../web/player.mjs'
 import {registerScenes,nextScene} from '../web/extras.mjs'
+import {face,preview} from '../web/expressions.mjs'
+
+test('face layers match portrait coordinates and can only show outfits of this character',()=>{
+ const faces=Object.fromEntries(['100102','100103','100203'].map(art=>
+  [art,[540,360,120,['smile','sad','anger','surprise','shy'],'/faces/'+art+'-01234567.png']]))
+ const ctx={faces,cast:[{id:'1001',art:'100103',name:'A & B'}],ui:{castId:'1001'}}
+ assert.equal(face('100103',{},'smile'),'')
+ assert.match(face('100103',faces,'unique'),/data-mood="normal"/)
+ const layer=face('100103',faces,'shy')
+ assert.match(layer,/left:45\.00000%;top:30\.00000%;width:10\.00000%/)
+ assert.match(layer,/background-position:100% 0/)
+ assert.match(preview(ctx),/A &amp; B/)
+ assert.equal(preview(ctx).match(/<figure>/g).length,6)
+ assert.doesNotMatch(preview(ctx),/100203/)
+ ctx.ui.faceArt='100102'
+ assert.match(preview(ctx),/\/faces\/100102-/)
+ ctx.ui.faceArt='100203'
+ assert.match(preview(ctx),/\/faces\/100103-/)
+})
 
 test('old saves migrate and independent bookmarks survive a missing companion pack',()=>{
  const s=g.initial(),ids=new Set(['main'])
  delete s.scenes
  delete s.settings.voice
  delete s.settings.upscale
+ delete s.settings.expressions
  g.validate(s,ids,170)
  assert.equal(s.settings.voice,85)
  assert.equal(s.settings.upscale,false)
+ assert.equal(s.settings.expressions,true)
+ s.settings.expressions=false
+ assert.equal(g.validate(structuredClone(s),ids,170).settings.expressions,false)
+ assert.throws(()=>g.validate({...s,settings:{...s.settings,expressions:1}},ids,170))
  s.settings.upscale=true
  assert.equal(g.validate(structuredClone(s),ids,170).settings.upscale,true)
  assert.throws(()=>g.validate({...s,settings:{...s.settings,upscale:'yes'}},ids,170))

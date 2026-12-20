@@ -38,10 +38,11 @@ export function listCast(ctx){
     ${btn('castPage:1',icon('right',25),'','下一页',ui.castPage===last)}
    </div>`
 }
-export function castDetail({ui,cast}){
+export function castDetail({ui,cast,faces}){
  const r=cast.find(r=>r.id===ui.castId)
  if(!r)return ''
- return `<div class="castArt">${astro()}${sprite(r.art)}</div>
+ return `<div class="castArt">${astro()}${sprite(r.art)}
+ ${faces?.[r.art]?btn('showFaces','表情一览','minor faceButton','查看原画与表情差分'):''}</div>
  <div class="castName"><h2>${esc(r.name)}</h2><small>NO. ${r.id}　 /　${r.art}</small></div>
  <div class="goRow">${byId[r.id]?btn('detail:'+r.id,'角色详情','minor'):''}
  ${btn('related:'+r.id,r.stories?'角色故事 · '+r.stories:'相关故事','primary')}</div>`

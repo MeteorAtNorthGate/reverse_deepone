@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'">
+<title>深海回声 · 表情校对</title>
+<style>
+:root{color-scheme:dark;--gold:#f1d8a2;--line:#30455d;--quiet:#a1b7cd;--blue:#88ddd9}
+*{box-sizing:border-box}
+body{margin:0;color:#f0f4fa;background:radial-gradient(ellipse at 72% 32%,#183c53 0,transparent 67%),#091422;font:15px/1.5 "Microsoft YaHei UI",sans-serif}
+button,select,input{font:inherit;color:inherit;background:#11263a;border:1px solid var(--line);border-radius:5px;padding:8px 13px;min-width:0}
+button,select{cursor:pointer}
+button:hover,select:hover,input:focus,button:focus-visible{border-color:var(--gold);outline:0}
+button:disabled{opacity:.45;cursor:default}
+label,small,footer{color:var(--quiet);font-size:13px}
+b,strong,h1{font-family:"Songti SC",SimSun,serif;color:var(--gold);letter-spacing:.07em}
+header,section,footer,.stats,.tools,.line{display:flex;align-items:center;gap:12px}
+header{min-height:74px;padding:12px 4vw;background:#06111fa6;border-bottom:1px solid var(--line)}
+header strong{font-size:23px}
+header i{font:14px Georgia,serif;color:var(--quiet);letter-spacing:.22em}
+.stats{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--blue)}
+main{width:min(1330px,94vw);margin:0 auto;padding:24px 0;display:grid;grid-template-columns:minmax(240px,25%) 1fr;gap:clamp(20px,3vw,44px)}
+aside{display:flex;flex-direction:column;gap:11px;max-height:calc(100vh - 124px);position:sticky;top:16px;padding:16px;border:1px solid var(--line);background:#0a1829e8;border-radius:9px}
+.tools>*{flex:1}
+#list{min-height:210px;overflow-y:auto;scrollbar-color:#425a75 transparent}
+.item{display:flex;gap:11px;align-items:center;text-align:left;width:100%;padding:6px 8px;background:none;border:1px solid transparent;line-height:1.45}
+.item[aria-current=true]{background:#1c384d;border-color:#bcaa7d}
+.item img{width:48px;border-radius:50%;background:#253b54;flex-shrink:0}
+.item span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item small{display:block;font-variant-numeric:tabular-nums;letter-spacing:.06em}
+article{min-width:0}
+h1{margin:0;font-size:clamp(21px,2.3vw,35px);font-weight:600;overflow-wrap:anywhere}
+#status{color:var(--quiet);font-size:13px;margin-top:2px}
+section{justify-content:space-between;margin-bottom:16px}
+.line{flex-shrink:0;gap:6px}
+.line button{font-size:23px;line-height:23px}
+#compare{margin-left:auto;touch-action:none;user-select:none}
+#compare:active,.comparing #compare{background:var(--gold);color:#092139}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+figure{margin:0;overflow:hidden;border:1px solid #50627799;border-radius:6px;background:#0a1929;box-shadow:0 4px 18px #04101f47}
+figure:first-child{border-color:#d9bf84}
+.face{position:relative;display:block;aspect-ratio:1.13;overflow:hidden;background:radial-gradient(ellipse at 50% 60%,#537a91,#152942)}
+.face img,.stamp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:100%;pointer-events:none;user-select:none}
+.stamp{width:80%;aspect-ratio:1;background-size:500% 100%;background-repeat:no-repeat}
+.comparing .stamp{display:none}
+figcaption{padding:9px 12px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid #35516b88}
+figcaption b{font-size:17px}
+footer{margin-top:17px;flex-wrap:wrap}
+footer a{color:var(--blue);text-underline-offset:.25em}
+[hidden]{display:none!important}
+@media(min-width:851px){.face{width:100%;max-height:max(154px,calc((100vh - 396px)/2))}
+.face img{width:min(100%,max(220px,calc((100vh - 396px)*.70)))}
+.stamp{width:min(80%,max(176px,calc((100vh - 396px)*.56)))}
+article p{margin:10px 0 0}}
+@media(max-width:850px){header i{display:none}main{display:block}aside{position:relative;top:0;max-height:none;display:grid;grid-template-columns:1fr 1fr;margin-bottom:20px}#list{min-height:0;display:flex;grid-column:span 2;overflow:auto}.item{width:175px;flex-shrink:0}#summary{display:none}#grid{gap:6px}figcaption small{display:none}}
+@media(max-width:520px){header strong{font-size:17px}.stats{font-size:12px}#grid{grid-template-columns:1fr 1fr}label{display:none}aside{padding:8px}.tools{gap:4px}select{padding-inline:5px}#status{font-size:11px}footer{gap:9px}}
+</style>
+<header><strong>深海回声 · 表情校对</strong><i>REVERIE</i><div class="stats" id="stats"></div></header>
+<main>
+ <aside>
+  <input type="search" placeholder="搜索名字或立绘编号" aria-label="搜索名字或立绘编号" id="query">
+  <div class="tools"><select id="scope" aria-label="筛选"><option value="all">全部立绘</option><option value="main">主线</option><option value="other">其他剧情</option><option value="extra">换装</option><option value="mask">手工遮挡</option></select>
+  <select id="order" aria-label="排序"><option value="story">按指令数</option><option value="id">按编号</option></select></div>
+  <small id="summary"></small>
+  <div id="list" aria-label="立绘列表"></div>
+ </aside>
+ <article>
+  <section><div><h1 id="name"></h1><div id="status"></div></div>
+  <div class="line"><button id="prev" aria-label="上一张">‹</button><span id="counter"></span><button id="next" aria-label="下一张">›</button></div></section>
+  <div id="grid"></div>
+  <footer><a id="file" target="_blank" rel="noopener">打开透明贴片</a><a id="source" target="_blank" rel="noopener">查看原画裁片</a>
+  <button id="compare">按住对照原画</button></footer>
+  <p><small>← → 切换立绘　·　按住空格查看原画　·　◇ 标记手工遮挡　·　指令数含可选分支</small></p>
+ </article>
+</main>
+<script type="application/json" id="rows"><!--PORTRAITS--></script>
+<script>
+const $=id=>document.getElementById(id)
+const all=JSON.parse($('rows').textContent)
+const moods=['normal','smile','sad','anger','surprise','shy'],labels=['原画','微笑','难过','生气','惊讶','害羞']
+let rows=[],current=location.hash.slice(1)
+$('stats').textContent=all.length+' 张立绘　/　'+all.length*5+' 个表情'
+const cells=moods.map((m,i)=>{
+ const fig=document.createElement('figure')
+ fig.innerHTML='<div class="face"><img alt="" draggable="false"><div class="stamp"></div></div><figcaption><b></b><small></small></figcaption>'
+ $('grid').append(fig)
+ const stamp=fig.querySelector('.stamp')
+ stamp.style.backgroundPosition=(i-1)*25+'% 0'
+ stamp.hidden=!i
+ fig.querySelector('b').textContent=labels[i]
+ return {base:fig.querySelector('img'),stamp,n:fig.querySelector('small')}
+})
+function select(id,updateHash=true){
+ const i=rows.findIndex(r=>r.id===id)
+ if(i<0)return
+ const r=rows[i]
+ current=r.id
+ if(updateHash&&location.hash.slice(1)!==id)location.replace('#'+id)
+ $('name').textContent=r.name
+ $('counter').textContent=(i+1)+' / '+rows.length
+ $('status').textContent='NO. '+id+'　·　'+(r.total?'剧情 '+r.total+' 次，主线 '+r.main+' 次':'换装')+(r.mask?'　·　手工遮挡':'')
+ const file='export/'+id+'.png',source='reference/'+id+'.png'
+ for(const [j,c] of cells.entries()){
+  c.base.src=source
+  c.stamp.style.backgroundImage='url("'+file+'")'
+  c.n.textContent=j?(r.uses[moods[j]]||0)+' 次':'Anime4K ×2'
+ }
+ $('file').href=file
+ $('source').href='source/'+id+'.png'
+ $('list').querySelector('[aria-current]')?.removeAttribute('aria-current')
+ const item=$('list').children[i]
+ item.setAttribute('aria-current','true')
+ item.scrollIntoView({block:'nearest',inline:'nearest'})
+}
+function refresh(){
+ const q=$('query').value.trim().toLowerCase(),scope=$('scope').value
+ rows=all.filter(r=>(scope==='all'||(scope==='main'&&r.main)||(scope==='mask'&&r.mask)||
+  (scope==='other'&&r.total&&!r.main)||(scope==='extra'&&!r.total))&&
+  [r.id,r.name,...r.aliases].join(' ').toLowerCase().includes(q))
+ if($('order').value==='id')rows.sort((a,b)=>a.id.localeCompare(b.id))
+ else rows.sort((a,b)=>b.total-a.total)
+ $('summary').textContent=rows.length?'匹配 '+rows.length+' 张立绘':'没有匹配的立绘'
+ $('list').hidden=!rows.length
+ $('list').replaceChildren(...rows.map(r=>{
+  const btn=document.createElement('button'),img=document.createElement('img'),name=document.createElement('span'),id=document.createElement('small')
+  btn.className='item'
+  btn.onclick=()=>select(r.id)
+  img.alt='';img.loading='lazy';img.src='reference/'+r.id+'.png'
+  name.textContent=r.name
+  id.textContent=r.id+(r.mask?'　◇':'')
+  name.append(id);btn.append(img,name)
+  return btn
+ }))
+ document.querySelector('article').hidden=!rows.length
+ if(rows.length)select(rows.some(r=>r.id===current)?current:rows[0].id)
+}
+function turn(d){
+ if(rows.length)select(rows[(rows.findIndex(r=>r.id===current)+rows.length+d)%rows.length].id)
+}
+$('query').oninput=$('scope').onchange=$('order').onchange=refresh
+$('prev').onclick=()=>turn(-1)
+$('next').onclick=()=>turn(1)
+const hold=on=>document.body.classList.toggle('comparing',on)
+$('compare').onpointerdown=e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);hold(true)}
+$('compare').onlostpointercapture=()=>hold(false)
+window.onblur=()=>hold(false)
+window.onhashchange=()=>select(location.hash.slice(1),false)
+window.onkeydown=e=>{
+ if(e.target.matches('input,select')||e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.key==='ArrowLeft')turn(-1)
+ if(e.key==='ArrowRight')turn(1)
+ if(e.code==='Space'){e.preventDefault();hold(true)}
+}
+window.onkeyup=e=>{if(e.code==='Space')hold(false)}
+refresh()
+</script>
+</html>

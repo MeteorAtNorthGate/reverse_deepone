@@ -98,6 +98,7 @@
 .castName h2{font-size:28px}
 .castName small,.castTiles small{font:15px var(--latin);color:var(--gold);letter-spacing:2px}
 .castArt{position:relative;display:grid;place-items:center;height:100%}
+.castArt .faceButton{position:absolute;right:0;top:7px;font-size:16px;padding:0 13px;min-height:38px;color:var(--gold);background-color:#06172ae6;z-index:1}
 .castArt .sprite{width:582px;bottom:-15px;filter:drop-shadow(0 5px 9px #0007)}
 .castArt .astro{position:absolute;width:518px;color:#e3c67b99;animation:turn 150s linear infinite}
 .gallery .search input{flex:1}
@@ -155,6 +156,21 @@
 .drawn small{color:var(--gold)}
 @keyframes arrive{from{opacity:0;transform:translateY(25px)}}
 .prefs{width:718px}
+.preferences .quickPrefs{gap:10px}
+.quickPrefs .minor{flex:1;padding:0 8px;font-size:17px;letter-spacing:0}
+.faceSheet{width:796px}
+.faceSheet h2{margin-bottom:15px}
+.faceTabs{display:flex;align-items:center;gap:8px;margin:0 0 15px;height:34px;color:var(--gold)}
+.faceTabs b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:2px;font:21px var(--serif)}
+.faceTabs small{margin-right:auto;color:#aec8db;font:14px Georgia;letter-spacing:1px;white-space:nowrap}
+.faceTabs span{font-size:16px;margin-right:3px}
+.faceTabs button{flex:none;width:41px;height:34px;color:#d2e6f7;background:#173250;border:1px solid #6e95b980;font:17px Georgia}
+.faceTabs .selected,.faceTabs button:hover{opacity:1;filter:none;background:#f4d9a7;color:#11243a;border-color:#ffedc7}
+.faceGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+.faceGrid figure{margin:0;border:1px solid #b3a98d61;background:#08182d}
+.faceWindow{height:185px;position:relative;overflow:hidden;background:radial-gradient(ellipse at 55% 60%,#355b79,#0b1a32 92%)}
+.faceWindow .pose{width:1480px}
+.faceGrid figcaption{font:19px/37px var(--serif);letter-spacing:4px;color:var(--gold);border-top:1px solid #b3a98d40}
 .preferences{display:grid;gap:18px}
 .preferences label,.preferences div{display:flex;align-items:center;justify-content:space-between;gap:18px}
 .preferences div{justify-content:center}

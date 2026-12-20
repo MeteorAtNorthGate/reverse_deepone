@@ -6,7 +6,7 @@
 
 在 Windows 上双击 [Play.bat](Play.bat)。同目录有构建产物时会优先打开 [release/Reverie.exe](release/Reverie.exe)。如果浏览器没有自动打开，在 Chrome 中访问控制台显示的地址，默认是 `http://127.0.0.1:8731/`。游玩时保留控制台窗口，结束时关闭该窗口即可。
 
-**带走完整版请把 `release` 中的 `Reverie.exe` 和 `Reverie.assets.zip` 放在一起**。在有写入权限的目录双击 EXE 即可。两份文件合计约 40.35 GB，资源包使用 ZIP64，保持原名、无需解压。目标磁盘应能存放超过 4 GB 的单个文件，例如 NTFS 或 exFAT。无需安装 Python、FFmpeg 或复制原始目录。EXE 没有商业代码签名，请将含素材的版本留作个人使用。
+**带走完整版请把 `release` 中的 `Reverie.exe` 和 `Reverie.assets.zip` 放在一起**。在有写入权限的目录双击 EXE 即可。两份文件合计约 40.37 GB，资源包使用 ZIP64，保持原名、无需解压。目标磁盘应能存放超过 4 GB 的单个文件，例如 NTFS 或 exFAT。无需安装 Python、FFmpeg 或复制原始目录。EXE 没有商业代码签名，请将含素材的版本留作个人使用。
 
 EXE 自带基础剧情、主界面和战斗。扩展回想优先使用同目录的资源包，也可以直接读本地素材树。只复制 EXE 到没有素材的新电脑时，基础内容仍然可以玩，扩展书签也会保留。
 
@@ -21,6 +21,14 @@ EXE 自带基础剧情、主界面和战斗。扩展回想优先使用同目录�
 主页、角色页、人物图鉴、召唤、基础剧情和战斗中的大立绘按需从 1200 × 1200 放大到 2400 × 2400，保留透明背景。第一次出现时先显示原图，处理完再换上新图。小头像、界面文字、背景和素材库原件保持原样。超分可以改善放大后的线条，无法找回原画未保留的细节。
 
 [拖动对照两位角色的实机截图](docs/compare.html) · [查看设置开关](preview/17-upscale-settings.png)
+
+## 表情差分
+
+在「回想 → 人物图鉴 → 表情一览」并排查看原画、微笑、难过、生气、惊讶和害羞。有多套立绘的人物可点右上角编号切换换装。主页点角色交谈会短暂变换表情，基础剧情会按剧本给每个出场位置单独换表情。部分无对白的镜头会按原脚本定时切换，点击可提前推进。
+
+「设置 → 表情差分」默认开启，关闭后主页和剧情会显示原画，图鉴仍可对照。这个开关与 Anime4K 独立。原素材没有完整的表情图集，这批差分由本地 Anima 辅助制作，按眼睛、嘴和脸颊合成。特殊标记和无法识别的表情保留原画。
+
+148 张立绘共 740 个差分，成品约 18.46 MB，已放在 `Reverie.assets.zip` 内。只复制 EXE 或使用旧资源包时仍可玩基础内容，自动使用原立绘。玩家端无需 Anima、CUDA、生成服务或账号。
 
 ## 一趟完整的冒险
 
@@ -91,6 +99,8 @@ EXE 自带基础剧情、主界面和战斗。扩展回想优先使用同目录�
 | 素材登记 | [总表](inventory/files.csv) · [故事索引](inventory/stories.csv) · [扩展回想](inventory/scenes.csv) · [数量与校验](inventory/summary.json) |
 | 引用与打包 | [扩展脚本缺失引用](inventory/missing.csv) · [原件异常与片段](inventory/media-health.csv) · [可选精简名单](inventory/prune.csv) |
 | 改界面与交互 | [开发说明](docs/development.md) |
+| 表情预览 | [图鉴](preview/18-expressions.png) · [剧情](preview/19-expression-story.png) · [交谈](preview/20-expression-home.png) · [无对白镜头](preview/21-expression-interlude.png) |
+| 重新制作表情 | [本地制作说明](tools/expressions/README.md) · [校对页](../expression-lab/index.html) |
 | 原创场景与敌人 | [内置图像工具的提示词和路径](docs/art.md) |
 
 Git 管理源码、原创美术、测试和文档。便携版、清单、截图、存档和凭据不提交。源码版使用 Python 3.10 或更新版本。在 `rebuild` 里运行 `python -X utf8 server.py` 即可直接读取旁边的 `..\resources\download`。基础功能只依赖标准库。在 Windows 源码版里使用超分需先执行 `python -m pip install Pillow`。修改网页后刷新，新增文件或修改 Python 后重启。

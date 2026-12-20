@@ -11,6 +11,7 @@ import zipfile
 
 from assets import Assets, LINKS, PACKNAME
 from library import ART, art_path, MUSIC, ROOM
+from expressions import ARCHIVE, Expressions, include_expressions
 
 HERE = Path(__file__).resolve().parent
 DEFAULT = HERE.parent / "resources" / "download"
@@ -46,6 +47,14 @@ def plan(src, path, mode):
 
 def verify(archive, expected=None):
     src = Assets(archive)
+    if src.has_expressions:
+        faces=Expressions.for_game({art_path(art) for art in ART},archive)
+        try:
+            if not faces.index:
+                raise ValueError("Could not verify expression data")
+            print(f"Face strips: {len(faces.index)}",flush=True)
+        finally:
+            faces.close()
     if src.skipped or not src.sizes or expected is not None and expected != src.sizes:
         raise ValueError("Archive index or file sizes differ from plan")
     print("Checking every entry and CRC ...", flush=True)
@@ -68,7 +77,9 @@ def build(root=DEFAULT, output=OUTPUT, mode="full", report=HERE / "inventory" / 
     if output.resolve().is_relative_to(src.root):
         raise ValueError("Write the archive outside the source tree")
     size = sum(files.values())
-    if shutil.disk_usage(output.parent).free < size + 512 * len(files) + 1024 ** 2:
+    include = root.resolve()==DEFAULT.resolve() and ARCHIVE.is_file()
+    extra_bytes = ARCHIVE.stat().st_size if include else 0
+    if shutil.disk_usage(output.parent).free < size + extra_bytes + 512 * len(files) + 1024 ** 2:
         raise OSError("Insufficient free space for atomic build")
     tmp = output.with_suffix(".partial")
     started = time.monotonic()
@@ -86,6 +97,8 @@ def build(root=DEFAULT, output=OUTPUT, mode="full", report=HERE / "inventory" / 
                 print(f"{100*done/max(1,size):5.1f}% | {index:,} / {len(files):,} | "
                       f"{time.monotonic() - started:.0f}s", flush=True)
                 progress += 2_000_000_000
+        if include:
+            include_expressions(z)
     verify(tmp, files)
     tmp.replace(output)
     print(f"Ready: {output} | {time.monotonic()-started:.0f}s", flush=True)

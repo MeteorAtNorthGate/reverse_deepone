@@ -40,7 +40,7 @@ export const initial = ()=>({
   stars:[], owned:{1001:1,1002:1,1003:1,1014:1}, team:['1001','1002','1003'],
   cover:'1001', skins:{}, claimed:[], read:[], favorites:[], resume:null,
   scenes:{read:[],favorites:[],resume:null},
-  settings:{sound:false,music:30,effects:40,voice:85,speed:32,delay:2400,motion:true,scale:1,upscale:false}
+  settings:{sound:false,music:30,effects:40,voice:85,speed:32,delay:2400,motion:true,scale:1,upscale:false,expressions:true}
 })
 const int = (n,min,max)=> Number.isInteger(n)&&n>=min&&n<=max
 const validList = (xs,test)=> Array.isArray(xs)&&new Set(xs).size===xs.length&&xs.every(test)
@@ -71,6 +71,8 @@ export function validate(s, ids, total) {
   if(o&&o.voice===undefined)o.voice=85
   if(o&&o.upscale===undefined)o.upscale=false
   check(o&&typeof o.upscale==='boolean')
+  if(o.expressions===undefined)o.expressions=true
+  check(typeof o.expressions==='boolean')
   check(o&&int(o.voice,0,100))
   check(o&&typeof o.sound==='boolean'&&typeof o.motion==='boolean'&&int(o.music,0,100)&&int(o.effects,0,100))
   check(int(o.speed,0,90)&&int(o.delay,800,7000)&&[.9,1,1.15].includes(o.scale))

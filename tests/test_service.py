@@ -5,13 +5,45 @@ from tempfile import TemporaryDirectory
 import threading
 import unittest
 
-from library import Library, interpret, plain, ROOM, art_path
+from library import Library, interpret, plain, ROOM, art_path, expression
 from build import pack_resources
 from server import GameServer, ASSETS
 from audit import routes
 
 
 class ParserTests(unittest.TestCase):
+    def test_expression_tags_and_slot_order(self):
+        self.assertEqual(expression("body:anger:weapon_white"),"anger")
+        self.assertEqual(expression("weapon:body:sad"),"sad")
+        self.assertEqual(expression("normal:smile2"),"smile")
+        self.assertEqual(expression("surprise"),"surprise")
+        for spec in ("body:normal","body:unique5","body:006","unknown","body:../smile"):
+            self.assertEqual(expression(spec),"normal")
+        script = """spriteatlas,download/character/100101/adv/atlas/stand_a,body:smile,a,240
+spriteatlas,download/character/100102/adv/atlas/stand_a,body:shy,b,-120
+msg,1,A
+select,X,Y
+if,select_===_1
+spriteatlas,download/character/100101/adv/atlas/stand_a,body:sad,a,-260
+elseif,select_===_2
+spriteatlas,download/character/100101/adv/atlas/stand_a,body:anger,a,100
+endif
+msg,1,B
+spriteoff,b
+msg,1,C
+spriteatlas,download/character/100101/adv/atlas/stand_a,body:unique,a,240
+msg,1,D
+spriteoff,all
+msg,1,E"""
+        for answer, order in [(1,["sad","shy"]),(2,["shy","anger"])]:
+            frames=interpret(script,[answer],{art_path("100103")})["frames"]
+            self.assertEqual(frames[0]["cast"],["100103","100103"])
+            self.assertEqual(frames[0]["expressions"],["shy","smile"])
+            self.assertEqual(frames[2]["expressions"],order)
+            self.assertEqual(frames[3]["expressions"],["sad" if answer==1 else "anger"])
+            self.assertNotIn("expressions",frames[4])
+            self.assertNotIn("expressions",frames[5])
+
     def test_markup_and_choices(self):
         self.assertEqual(plain(r"<size=20><ruby>字|じ</ruby>，&amp;\n尾</size>"),"字，&\n尾")
         script = "name,<b>名</b>,,\nmsg,1,one,two,,\nselect,选项1　甲,選項2　乙\n" \

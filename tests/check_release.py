@@ -1,6 +1,7 @@
 """Validate a running portable release. No writes, login, screenshots or dialogue dumps."""
 import argparse
 from http.client import HTTPConnection
+from io import BytesIO
 from pathlib import Path
 import json
 import sys
@@ -10,6 +11,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from assets import Assets, PACKNAME
+from expressions import MEMBER, Expressions
+from library import ART, MOODS, Library, art_path
 from media_health import scan
 
 
@@ -18,6 +21,40 @@ def inspect_formats(path):
     expected = json.loads((ROOT/"inventory/media-health.json").read_bytes())["issues"]
     print("Media headers:",counts,"known incomplete files:",len(issues),flush=True)
     assert issues == expected, "Media integrity has changed"
+
+
+def inspect_routes(path):
+    """Exhaust the base reader's options and match visible actor slots to finished strips."""
+    from audit import routes
+
+    library = Library.packed(ROOT/"build/stories.zip")
+    faces = Expressions.for_game(library.media,path)
+    pairs = set()
+    count = changed = total = holds = 0
+    try:
+        assert set(faces.index) == ART, "Missing expression strips"
+        for key, entry in library.scripts.items():
+            for answers, frames in routes(entry.read(), library.media):
+                count += 1
+                for frame in frames:
+                    total += "text" in frame
+                    changed += "expressions" in frame
+                    holds += len(frame.get("before",[]))
+                    for moment in (*frame.get("before",[]),frame):
+                        if "expressions" not in moment:
+                            continue
+                        assert len(moment["cast"]) == len(moment["expressions"]), (key,answers)
+                        assert any(m != "normal" for m in moment["expressions"])
+                        for art, mood in zip(moment["cast"], moment["expressions"]):
+                            if mood != "normal":
+                                assert mood in faces.index[art][3], (key,answers,art,mood)
+                                pairs.add((art,mood))
+        print(f"{len(library.scripts):,} episodes, {count:,} paths, {changed:,}/{total:,} "
+              f"dialogue frames with expressions, {holds:,} timed shots, {len(pairs)} distinct visible pairs. "
+              "Repeat visits on different paths counted separately.",flush=True)
+    finally:
+        faces.close()
+        library.root.root.close()
 
 
 def check(port, path):
@@ -36,6 +73,34 @@ def check(port, path):
 
     source = Assets(path)
     game = get("/api/game")
+    if source.has_expressions:
+        assert request("/expressions.mjs")[1]
+        with zipfile.ZipFile(path) as outer:
+            data = outer.read(MEMBER)
+        faces = Expressions({art_path(art) for art in ART}, BytesIO(data), strict=True)
+        try:
+            assert game["expressions"] == faces.index and set(faces.index) == ART
+            for art, (x, y, side, moods, route) in faces.index.items():
+                assert side == 128 and tuple(moods) == MOODS
+                assert route == f"/faces/{art}-{faces.pack.getinfo(art+'.png').CRC:08x}.png"
+                headers, body = request(route)
+                assert headers["Content-Type"] == "image/png"
+                assert "max-age=" in headers["Cache-Control"]
+                assert body == faces.pack.read(art+".png")
+        finally:
+            faces.close()
+        for invalid in ("/faces/100103.png", "/faces/index.json", "/faces/runner.key",
+                        "/scene-media/"+MEMBER, "/media/"+MEMBER):
+            request(invalid,404)
+        for branch, expected in ((1,["surprise","smile"]), (2,["sad","normal"])):
+            frames = get("/api/story?id=quest/10001/100101001&answers="+str(branch))["frames"]
+            assert frames[2]["expressions"] == ["normal","smile"]
+            assert frames[8]["expressions"] == expected
+        shots=get("/api/story?id=event/20198/1042404")["frames"][0]["before"]
+        assert shots[1]["expressions"]==["normal","shy","normal","shy"]
+        print(f"Verified {len(ART)} face strips, {len(ART)*len(MOODS)} expressions and both opening choices.",flush=True)
+    else:
+        assert not game.get("expressions"), "The game must work with older companion packs"
     assert game["manifest"]["count"] == len(get("/api/catalog")) == 6008
     assert len(game["manifest"]["chapters"]) == 17
     for ref in ("/","/extras.css","/extras.mjs","/player.mjs","/app.mjs"):
@@ -100,11 +165,14 @@ if __name__ == "__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--port",type=int)
     p.add_argument("--headers",action="store_true")
+    p.add_argument("--routes",action="store_true",help="verify all base stories against the expression pack")
     p.add_argument("--archive",type=Path,default=ROOT/"release"/PACKNAME)
     args=p.parse_args()
-    if not args.port and not args.headers:
-        p.error("Use --port for a running EXE or --headers to check all media file signatures")
+    if not (args.port or args.headers or args.routes):
+        p.error("Select --port, --headers or --routes")
     if args.port:
         check(args.port,args.archive)
     if args.headers:
         inspect_formats(args.archive)
+    if args.routes:
+        inspect_routes(args.archive)

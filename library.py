@@ -51,6 +51,8 @@ CHOICE = re.compile(r"^(?:選項|选项|選択肢)\s*[0-9０-９]+[.、:：\s]*"
 CONDITION = re.compile(r"(\w+)_===_(\d+)")
 ASSIGN = re.compile(r"(\w+)_=_(\d+)")
 FIGURE = re.compile(r"character/(\d{4})")
+MOODS = ("smile", "sad", "anger", "surprise", "shy")
+FACE_TOKEN = re.compile(r"(normal|unique|" + "|".join(MOODS) + r")\d*")
 ID = re.compile(r"\d+(?:_CN)?")
 SPEAKER = re.compile(r"^name,([^\n]+)", re.M)
 LINE = re.compile(r"^msg,[\d.]+,(.+)", re.M)
@@ -71,6 +73,29 @@ def art_path(code: str) -> str:
     return f"character/{code}/adv/image/{code}.png"
 
 
+def expression(spec: str) -> str:
+    """Read a tagged face from an ADV sprite. Unidentified variants keep the original."""
+    for token in reversed(spec.lower().split(":")):
+        if match := FACE_TOKEN.fullmatch(token.strip()):
+            return match[1] if match[1] in MOODS else "normal"
+    return "normal"
+
+
+def actor_frame(actors, light="", limit=3):
+    cast = sorted(actors.values(), key=lambda a: a[1])
+    main = actors.get(light)
+    if main is None and len(actors) == 1:
+        main = cast[0]
+    if len(cast) > limit:
+        cast = sorted(sorted(cast, key=lambda a: (a != main, abs(a[1])))[:limit],
+                      key=lambda a: a[1])
+    result = dict(cast=[a[0] for a in cast], focus=main[0] if main else "")
+    # Positions can legitimately share an art ID with different expressions.
+    if any(a[2] != "normal" for a in cast):
+        result["expressions"] = [a[2] for a in cast]
+    return result
+
+
 def interpret(script: str, choices=(), media=frozenset(), visuals=None) -> dict:
     """Replay from the start, stopping at the first unanswered prompt.
 
@@ -85,6 +110,9 @@ def interpret(script: str, choices=(), media=frozenset(), visuals=None) -> dict:
     bg = "archive"
     number = 0
     recent = None
+    unseen_cast = False
+    hold = 0
+    before = []
     for raw in script.splitlines():
         line = raw.strip().rstrip(",")
         cmd, _, args = line.partition(",")
@@ -114,6 +142,15 @@ def interpret(script: str, choices=(), media=frozenset(), visuals=None) -> dict:
             continue
         if not active:
             continue
+        # Some montages show new actors for a timed hold, then clear them all
+        # before anyone speaks. Keep these separate from saved dialogue indices.
+        if visuals is None and cmd and cmd != "endwait":
+            if hold and cmd == "spriteoff" and args.partition(",")[0] == "all":
+                before.append(dict(bg=bg, hold=hold, **actor_frame(actors, limit=6)))
+            hold = 0
+            if (cmd == "wait" and unseen_cast and actors
+                    and re.fullmatch(r"\d{1,2}(?:\.\d+)?", args)):
+                hold = min(10000, round(float(args)*1000))
         if visuals is not None:
             # A cut can have a timed still without a msg or clickwait. Preserve
             # it before a following command replaces the visible source.
@@ -136,6 +173,9 @@ def interpret(script: str, choices=(), media=frozenset(), visuals=None) -> dict:
             if type(selected) is not int or selected not in range(1, len(options)+1):
                 selected = 0
             frames.append(dict(options=options, index=number, selected=selected, bg=bg))
+            if before:
+                frames[-1]["before"], before = before, []
+            unseen_cast = False
             if visuals is not None:
                 frames[-1].update(visuals.snapshot())
             if not selected:
@@ -149,17 +189,13 @@ def interpret(script: str, choices=(), media=frozenset(), visuals=None) -> dict:
             text = plain(args.partition(",")[2])
             if not text:
                 continue
-            cast = sorted(actors.values(), key=lambda a: a[1])
-            main = actors.get(light)
-            if main is None and len(actors) == 1:
-                main = next(iter(actors.values()))
-            if len(cast) > 3:
-                cast = sorted(sorted(cast, key=lambda a: (a != main, abs(a[1])))[:3],
-                              key=lambda a: a[1])
             recent = dict(text=text, name=speaker, bg=bg, voice=pending_voice,
-                          cast=[a[0] for a in cast],
-                          focus=main[0] if main else "")
+                          **actor_frame(actors, light))
+            if before:
+                recent["before"], before = before, []
+            unseen_cast = False
             if visuals is not None:
+                recent.pop("expressions", None)
                 recent.update(visuals.snapshot())
             frames.append(recent)
             pending_voice = ""
@@ -181,7 +217,9 @@ def interpret(script: str, choices=(), media=frozenset(), visuals=None) -> dict:
             if len(fields) >= 4 and (m := FIGURE.search(fields[0])):
                 key, x = fields[2:4]
                 if m[1] in PORTRAITS and art_path(PORTRAITS[m[1]]) in media:
-                    actors[key] = (PORTRAITS[m[1]], int(float(x)) if re.fullmatch(r"-?\d+(\.\d+)?", x) else 0)
+                    pos = int(float(x)) if re.fullmatch(r"-?\d+(\.\d+)?", x) else 0
+                    actors[key] = (PORTRAITS[m[1]], pos, expression(fields[1]))
+                    unseen_cast = True
                 else:
                     actors.pop(key, None)
         elif cmd == "anm" and args.startswith("tint,"):
@@ -195,6 +233,7 @@ def interpret(script: str, choices=(), media=frozenset(), visuals=None) -> dict:
             key = args.split(",")[0]
             if key == "all":
                 actors.clear()
+                unseen_cast = False
             else:
                 actors.pop(key, None)
         elif cmd in ("bg", "roombg"):

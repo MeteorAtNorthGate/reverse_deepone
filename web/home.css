@@ -35,7 +35,7 @@ nav button.active small{color:var(--gold)}
 @keyframes float{0%{opacity:0}20%,75%{opacity:.8}100%{translate:65px -780px;opacity:0}}
 .partner{position:absolute;top:106px;bottom:97px;left:351px;width:542px;cursor:pointer}
 .partner:hover:not(:disabled){filter:none}
-.hero{width:1565px;top:149px;animation:hover 7s ease-in-out infinite;filter:drop-shadow(5px 13px 14px #06122e8c)}
+.heroPlace{width:1565px;top:149px;animation:hover 7s ease-in-out infinite;filter:drop-shadow(5px 13px 14px #06122e8c)}
 .shortcuts{position:absolute;left:38px;top:153px;display:grid;gap:25px}
 .shortcut{width:89px;position:relative;display:grid;grid-template-columns:89px;justify-items:center;text-shadow:0 2px 4px #000}
 .shortcut>span{position:relative;width:58px;height:58px;display:grid;place-content:center}

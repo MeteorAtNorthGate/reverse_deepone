@@ -6,8 +6,8 @@
 .bg-ruins{background-image:url(/art/ruins.png)}
 .bg-night{background-image:linear-gradient(#000e,#010a1aee),url(/art/ruins.png)}
 .sceneCast{overflow:hidden;pointer-events:none}
-.actor{width:1280px;transform:translate(calc(-1 * var(--fx)),calc(-1 * var(--fy)));top:230px;filter:drop-shadow(0 4px 10px #0819275e)}
-.actor.dim{filter:brightness(.68) saturate(.73) drop-shadow(0 4px 8px #0819275e)}
+.actorPlace{width:1280px;transform:translate(calc(-1 * var(--fx)),calc(-1 * var(--fy)));top:230px;filter:drop-shadow(0 4px 10px #0819275e)}
+.actorPlace.dim{filter:brightness(.68) saturate(.73) drop-shadow(0 4px 8px #0819275e)}
 .surface{width:100%;height:100%}
 .readControls,.combatTop{position:absolute;top:0;left:0;right:0;height:95px;padding:0 37px 11px;display:flex;gap:14px;align-items:center;background:linear-gradient(#030d20f7,#04132abf 70%,transparent);z-index:3}
 .readControls>span{flex:1;font-size:21px;text-shadow:1px 1px 4px #081e2a;letter-spacing:2px}

@@ -3,7 +3,7 @@ import {esc} from './ui.mjs'
 
 // Keep small tile icons light. The background, GUI and original media viewer
 // never pass through the portrait renderer.
-const targets='.hero, .actor, .unitArt .sprite, .castArt .sprite, .spell .sprite, .ally, .cutin .sprite'
+const targets='.hero, .actor, .sampleFace, .unitArt .sprite, .castArt .sprite, .spell .sprite, .ally, .cutin .sprite'
 const normal='普通平滑缩放'
 export function qualitySwitch(state={}){
  const {phase='off',cudnn,adapter}=state

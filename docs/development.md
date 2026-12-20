@@ -43,6 +43,16 @@ python -X utf8 server.py --port 8732 --save-dir .test\design
 - 普通进度保存在 `s`，扩展进度放在 `s.scenes`。从旧存档恢复时补齐新增字段。书签按行和选项恢复，视频从该行对应的片段开头播放。保存不包含媒体内容。
 - `build.py` 把基础剧本、媒体及目录写入中间 ZIP，逐项回读比对，再与 `web`、Python 服务和恢复片段打包为 EXE。大资源包在旁边按需读取。源码或 EXE 都可以用 `--assets` 指定独立 ZIP 或 `download` 文件夹。`--resources` 指定含基础故事的完整原目录。
 
+## 表情差分
+
+`library.py` 从 `spriteatlas` 中识别 `smile`、`sad`、`anger`、`surprise` 和 `shy`。相同标签的数字后缀使用同一份差分，`normal`、`unique` 和单独的数字回到原画。对话行的 `expressions` 按 `cast` 的位置排列，同一角色在画面中出现两次时可各自切换。全为原画时省略该字段。扩展回想继续用自己的静帧、视频和语音。
+
+当一组新立绘在 `wait` 后直接被 `spriteoff,all` 清除，解释器把定时镜头存到下一个对话或选项的 `before` 数组。电影式的短镜头不占对白行号，不进入对话记录。顺读时自动播放，点画面可跳到下一镜。打开设置后暂停，续读和回退会直接定位到台词。活动 `event/20198/1042404` 的开场可用于检查四人同屏。
+
+`expressions.py` 读取资源包内的 `reverie/expressions.zip`。源码版从素材文件夹启动时，直接挂载 `..\expression-lab\expressions.zip`。每个编号只开放一个带 CRC 的 `/faces/` 地址。浏览器通过 `/api/game` 收到裁片坐标、边长、表情顺序和地址，`web/expressions.mjs` 负责把表情贴在同一张 1200 单位画布上。放大、滤色、移动都作用于整组图层。普通平滑缩放和 Anime4K 共享同一套差分。
+
+当前基础剧本有 106,785 条可识别的表情指令，覆盖 615 种立绘和表情组合。另有换装和剧本没有直接指定的表情，图鉴可看全部 740 个。模型、裁片和候选图仅留在 `expression-lab`。重做局部差分、替换成品和离线校对见[制作说明](../tools/expressions/README.md)。
+
 ## 立绘超分
 
 `settings.upscale` 在新旧存档中默认关闭。关闭时浏览器用 `image-rendering: auto` 显示原 PNG。`web/upscale.mjs` 的 `targets` 指定要替换的大图。切换图片前先在独立的 `Image` 中解码，并核对当前模式、图片编号和节点是否仍然有效。加载期间原图可见。关闭、切换人物和导入存档时，较早的请求不能覆盖新画面。
@@ -76,6 +86,10 @@ python -X utf8 tests/preview.py
 | `hdOff` → `hdOn` → `hdReload` | 诺恩的原图、超分与刷新后的设置。`hdAsakaOff`、`hdAsakaOn` 切换到赤井亚纱花。`hdSettings` 显示开启后的设置 |
 | `hdGallery`、`hdCampaign` | 快速切人、图鉴小头像保持原图、切回平滑缩放、召唤、剧情和战斗中检查实际解码尺寸 |
 | `hdFallback` | 用 `tests/preview.py --no-gpu` 模拟显卡不可用，验证开关回退和原图显示 |
+| `faceGallery`、`faceGallery-1001-100107`、`faceGallery-1808`、`faceHd` | 原画与五格差分、换装、围巾遮挡和超分 |
+| `faceHome`、`faceTimeout`、`faceSettings`、`faceOff` | 主页交谈、超时恢复、超分与表情开关 |
+| `faceStory`、`faceBranch` → `faceReload` | 按站位换表情，回退重选后重载存档 |
+| `faceInterlude`、`faceInterludeAuto` | 定时镜头、主动推进、暂停、回退及续读行号 |
 | `checkpoint` → `reload` | 在锁定关卡中阅读，刷新后续读，不应解锁战斗 |
 | `smoke` | 领取、召唤、强化、编队、收藏、选项、回读、战斗和下一关 |
 | `ending` | 阅读第一篇，选择路线，使用技能并结算 |
@@ -113,10 +127,10 @@ python -X utf8 build.py --mode lean
 
 ```powershell
 .\Reverie.exe --no-browser --port 18733
-python -X utf8 tests/check_release.py --port 18733 --headers
+python -X utf8 tests/check_release.py --port 18733 --headers --routes
 python -X utf8 tests/check_upscale.py --port 18733 --all
 ```
 
-检查会核对当前素材版本的篇目、文件清单、异常标记、原件和恢复片段，以及超过 4 GB 偏移的文件分段读取。最后一条在测试进程中开关超分，逐张对比 148 张原图与输出的尺寸、透明覆盖率，抽查缓存一致性。省略 `--all` 只抽测 4 张。请勿指向正在游玩的服务。升级素材库后先核对数量变化再更新相应的测试断言。
+检查会核对当前素材版本的篇目、文件清单、异常标记、原件和恢复片段，以及超过 4 GB 偏移的文件分段读取。含差分的版本还会逐张比对 HTTP 响应与包内 PNG。`--routes` 使用 `build/stories.zip` 重放所有可达路径，核对同一位置的人物与表情。最后一条在测试进程中开关超分，逐张对比 148 张原图与输出的尺寸、透明覆盖率，抽查缓存一致性。省略 `--all` 只抽测 4 张。请勿指向正在游玩的服务。升级素材库后先核对数量变化再更新相应的测试断言。
 
 源码测试、截图与构建产物均在项目子目录里。Git 只跟踪代码、文档和原创美术。`.env`、个人书信、存档、用户素材的索引、截图和可执行文件均已排除。
